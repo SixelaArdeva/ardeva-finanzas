@@ -35,7 +35,9 @@
     openMenu = null;
     if (menu && menu.parentNode) menu.parentNode.removeChild(menu);
     document.querySelectorAll('.ardeva-select-trigger.is-open').forEach(t => t.classList.remove('is-open'));
-    if (restoreFocus && trigger) trigger.focus();
+    if (restoreFocus && trigger) {
+      try { trigger.focus({ preventScroll: true }); } catch (err) { trigger.focus(); }
+    }
   }
 
   function buildMenu(select, trigger) {

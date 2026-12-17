@@ -1,0 +1,89 @@
+/* ARDEVA · VER-1 — Versión única de verdad + historial + forzar recarga de caché */
+(function () {
+  'use strict';
+
+  window.ARDEVA_VERSION = {
+    major: 4,
+    fix: 5,
+    tag: 'v4 · fix 4.5',
+    shortTag: 'v4.5',
+    updatedAt: '17 dic 2026',
+    changelog: [
+      { ver: 'v4 · fix 4.5', summary: 'Fix scroll en revisión de cartola (66+ mov.), filtro Por clasificar y sistema de versiones.' },
+      { ver: 'v4 · fix 4.4', summary: 'Selectores desplegables custom estilo ARDEVA, datepicker adaptado y textos pulidos.' },
+      { ver: 'v4 · fix 4.3', summary: 'PWA modular offline (manifest + Service Worker) y despliegue en GitHub Pages.' },
+      { ver: 'v4 · fix 4.2', summary: 'Emojis/colores coherentes, cierre de mes guiado y turbo-importador Chile.' },
+      { ver: 'v4.0', summary: 'Categorías de ocio/control (Cine, Steam, Regalos, Alcohol) y préstamos bidireccionales.' }
+    ]
+  };
+
+  const V = window.ARDEVA_VERSION;
+  let modalEl = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function fillLabels() {
+    document.querySelectorAll('[data-ardeva-version]').forEach(el => { el.textContent = V.tag; });
+  }
+
+  function closeModal() {
+    if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
+    modalEl = null;
+  }
+
+  function openVersionModal() {
+    closeModal();
+    modalEl = document.createElement('div');
+    modalEl.className = 'fixed inset-0 z-[9998] flex items-end sm:items-center justify-center bg-paper-900/45 dark:bg-black/60 p-4';
+    modalEl.innerHTML = `
+      <div class="w-full max-w-sm rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/80 dark:border-slate-700 shadow-2xl p-5 space-y-4" role="dialog" aria-modal="true">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">ARDEVA · ${esc(V.tag)}</h3>
+            <p class="text-[11px] text-paper-500 dark:text-slate-400 mt-0.5">Actualizado: ${esc(V.updatedAt)}</p>
+          </div>
+          <button type="button" data-ardeva-version-close class="p-2 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-500">✕</button>
+        </div>
+        <div class="space-y-2 max-h-[46vh] overflow-y-auto pr-1">
+          ${V.changelog.map(c => `
+            <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800/70 border border-paper-300/60 dark:border-slate-700/70 px-3.5 py-2.5">
+              <div class="text-[11px] font-extrabold ${c.ver === V.tag ? 'text-emerald-700 dark:text-emerald-400' : 'text-paper-700 dark:text-slate-300'}">${esc(c.ver)}</div>
+              <div class="text-[11px] text-paper-600 dark:text-slate-400 mt-0.5 leading-snug">${esc(c.summary)}</div>
+            </div>`).join('')}
+        </div>
+        <button type="button" data-ardeva-version-reload class="w-full py-2.5 rounded-2xl bg-paper-200/80 hover:bg-paper-200 dark:bg-obsidian-800 dark:hover:bg-obsidian-700 text-xs font-bold text-paper-700 dark:text-slate-200 transition">🔄 Forzar recarga de caché</button>
+      </div>`;
+    document.body.appendChild(modalEl);
+    modalEl.addEventListener('click', e => {
+      if (e.target === modalEl || e.target.closest('[data-ardeva-version-close]')) closeModal();
+      if (e.target.closest('[data-ardeva-version-reload]')) forceCacheReload();
+    });
+  }
+
+  async function forceCacheReload() {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await reg.update();
+      }
+    } catch (e) { /* silencioso */ }
+    location.reload();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    fillLabels();
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('[data-ardeva-version-btn]');
+      if (btn) { e.preventDefault(); openVersionModal(); }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && modalEl) { e.stopPropagation(); closeModal(); }
+    }, true);
+  });
+})();
