@@ -39,3 +39,163 @@ body {
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* ===== ARDEVA · UI-1 Select personalizado ===== */
+:root { --ardeva-accent: #059669; }
+
+.ardeva-native-hidden {
+  position: absolute !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+}
+
+.ardeva-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(216, 212, 201, 0.9);
+  background: #ffffff;
+  color: #24221f;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dark .ardeva-select-trigger {
+  background: #13171d;
+  border-color: rgba(51, 65, 85, 0.85);
+  color: #f1f5f9;
+}
+.ardeva-select-trigger:hover { border-color: var(--ardeva-accent); }
+.ardeva-select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--ardeva-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ardeva-accent) 25%, transparent);
+}
+.ardeva-select-trigger.is-open { border-color: var(--ardeva-accent); }
+.ardeva-select-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ardeva-select-chevron {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: #8a8578;
+  transition: transform 0.2s ease;
+}
+.dark .ardeva-select-chevron { color: #64748b; }
+.ardeva-select-trigger.is-open .ardeva-select-chevron { transform: rotate(180deg); }
+
+.ardeva-select-menu {
+  position: fixed;
+  z-index: 9999;
+  border-radius: 1rem;
+  border: 1px solid rgba(216, 212, 201, 0.95);
+  background: #faf9f5;
+  color: #24221f;
+  box-shadow: 0 12px 32px rgba(36, 34, 31, 0.14);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: ardevaSelectIn 0.15s ease;
+}
+.dark .ardeva-select-menu {
+  background: #13171d;
+  border-color: rgba(51, 65, 85, 0.85);
+  color: #f1f5f9;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+@keyframes ardevaSelectIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ardeva-select-search {
+  width: 100%;
+  padding: 0.55rem 0.875rem;
+  border: none;
+  border-bottom: 1px solid rgba(216, 212, 201, 0.8);
+  background: transparent;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  outline: none;
+}
+.dark .ardeva-select-search { border-bottom-color: rgba(51, 65, 85, 0.7); }
+.ardeva-select-search::placeholder { color: #8a8578; }
+.dark .ardeva-select-search::placeholder { color: #64748b; }
+
+.ardeva-select-list {
+  overflow-y: auto;
+  padding: 0.375rem;
+  scrollbar-width: thin;
+  scrollbar-color: #c9c4b4 transparent;
+}
+.dark .ardeva-select-list { scrollbar-color: #334155 transparent; }
+
+.ardeva-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.ardeva-select-option:hover { background: #e7e4dc; }
+.dark .ardeva-select-option:hover { background: #1b2129; }
+.ardeva-select-option.is-active { background: #e7e4dc; }
+.dark .ardeva-select-option.is-active { background: #1b2129; }
+.ardeva-select-option.is-selected {
+  background: color-mix(in srgb, var(--ardeva-accent) 14%, transparent);
+  color: var(--ardeva-accent);
+  font-weight: 800;
+}
+.ardeva-select-option.is-selected:hover {
+  background: color-mix(in srgb, var(--ardeva-accent) 20%, transparent);
+}
+.ardeva-select-option.is-disabled { opacity: 0.45; cursor: not-allowed; }
+.ardeva-select-option .opt-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ardeva-select-option .opt-check {
+  flex-shrink: 0;
+  width: 1rem;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--ardeva-accent);
+  opacity: 0;
+}
+.ardeva-select-option.is-selected .opt-check { opacity: 1; }
+
+/* ===== ARDEVA · UI-2 Controles nativos acordes al tema ===== */
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+
+select option {
+  background: #faf9f5;
+  color: #24221f;
+}
+.dark select option {
+  background: #13171d;
+  color: #f1f5f9;
+}
