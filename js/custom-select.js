@@ -200,9 +200,21 @@
   scan(document);
 
   let rafId = 0;
-  const mo = new MutationObserver(() => {
+  let isScanning = false;
+  const mo = new MutationObserver(mutations => {
+    // Ignorar mutaciones generadas por este script (elementos con clase ardeva-select-*)
+    for (const m of mutations) {
+      for (const n of m.addedNodes) {
+        if (n instanceof HTMLElement && (n.matches?.('.ardeva-select-*') || n.closest?.('.ardeva-select-*'))) return;
+      }
+    }
+    if (isScanning) return;
     if (rafId) return;
-    rafId = requestAnimationFrame(() => { rafId = 0; scan(document); });
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      isScanning = true;
+      try { scan(document); } finally { isScanning = false; }
+    });
   });
   mo.observe(document.body, { childList: true, subtree: true });
 
