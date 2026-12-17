@@ -1,0 +1,17 @@
+{
+  "name": "ARDEVA · Finanzas Personales",
+  "short_name": "ARDEVA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2F0EA",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
