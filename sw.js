@@ -4,15 +4,18 @@
    - Mismo origen: Network-First con fallback a caché (actualizaciones de GH Pages + offline).
    - CDNs (Tailwind, Google Fonts): Stale-While-Revalidate. */
 
-const CACHE_NAME = 'ardeva-v4.5';
+const CACHE_NAME = 'ardeva-v5.0';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.json',
   './assets/icon.svg',
   './css/ardeva.css',
+  './css/animations.css',
   './js/custom-select.js',
   './js/version.js',
+  './js/motion.js',
+  './js/charts-motion.js',
 ];
 
 const NEVER_CACHE = [

@@ -1,0 +1,853 @@
+/* ===== ARDEVA · M1 — Animaciones globales (GPU, sin librerías) ===== */
+
+/* --- Transición de tema suave (se activa ~380ms solo al alternar) --- */
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning body *,
+html.theme-transitioning body *::before,
+html.theme-transitioning body *::after {
+  transition:
+    background-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 340ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* --- Micro-interacción táctil en botones y acciones --- */
+button,
+[data-action],
+[data-tab],
+select.ardeva-select-trigger {
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+button:active:not(:disabled),
+[data-action]:active:not(:disabled) {
+  transform: scale(0.97);
+}
+button:focus-visible,
+[data-action]:focus-visible {
+  outline: 2px solid var(--ardeva-accent, #059669);
+  outline-offset: 2px;
+}
+
+/* Ripple/pulso discreto al clic (pseudo-elemento, sin JS por botón) */
+button,
+[data-action] {
+  position: relative;
+  overflow: hidden;
+}
+button::after,
+[data-action]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--rx, 50%) var(--ry, 50%), rgba(255, 255, 255, 0.28), transparent 55%);
+  opacity: 0;
+  pointer-events: none;
+}
+button:active::after,
+[data-action]:active::after {
+  opacity: 1;
+  transition: opacity 0.12s ease;
+}
+
+/* --- Modal: entrada y salida suaves --- */
+#modal-root:not(.hidden) {
+  animation: ardevaModalFadeIn 220ms ease both;
+}
+#modal-root:not(.hidden) #modal-card {
+  animation: ardevaModalCardIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+#modal-root.ardeva-modal-leaving {
+  animation: ardevaModalFadeOut 180ms ease both;
+}
+#modal-root.ardeva-modal-leaving #modal-card {
+  animation: ardevaModalCardOut 180ms ease both;
+}
+@keyframes ardevaModalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ardevaModalFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes ardevaModalCardIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ardevaModalCardOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+
+/* --- Toasts: entran desde la derecha con rebote sutil --- */
+#toast-root > * {
+  animation: ardevaToastIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#toast-root > *.ardeva-toast-out {
+  animation: ardevaToastOut 200ms ease both;
+}
+@keyframes ardevaToastIn {
+  0% { opacity: 0; transform: translateX(28px) scale(0.96); }
+  60% { opacity: 1; transform: translateX(-3px) scale(1.01); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes ardevaToastOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(24px); }
+}
+
+/* --- Fila de movimiento recién agregada: destello suave --- */
+.tx-flash {
+  animation: ardevaTxFlash 900ms ease both;
+}
+@keyframes ardevaTxFlash {
+  0% { background-color: color-mix(in srgb, var(--ardeva-accent, #059669) 22%, transparent); }
+  100% { background-color: transparent; }
+}
+
+/* --- Splash de apertura --- */
+#ardeva-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f2f0ea;
+  transition: opacity 480ms ease;
+}
+.dark #ardeva-splash { background: #0d1014; }
+#ardeva-splash.ardeva-splash-out { opacity: 0; pointer-events: none; }
+#ardeva-splash .splash-logo {
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  background: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  box-shadow: 0 18px 50px rgba(5, 150, 105, 0.35);
+  transform: scale(1.8);
+  opacity: 0;
+  animation: ardevaSplashLogoIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+#ardeva-splash .splash-word {
+  margin-top: 26px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.9em;
+  text-indent: 0.9em;
+  color: #24221f;
+  opacity: 0;
+  animation: ardevaSplashWord 620ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+.dark #ardeva-splash .splash-word { color: #f1f5f9; }
+#ardeva-splash .splash-logo.fly {
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease 180ms, border-radius 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#ardeva-splash .splash-word.out {
+  transition: opacity 320ms ease, letter-spacing 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0;
+  letter-spacing: 1.6em;
+}
+@keyframes ardevaSplashLogoIn {
+  from { opacity: 0; transform: scale(1.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ardevaSplashWord {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Respeto a movimiento reducido --- */
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning,
+  html.theme-transitioning body,
+  html.theme-transitioning body *,
+  html.theme-transitioning body *::before,
+  html.theme-transitioning body *::after {
+    transition-duration: 0.01ms !important;
+  }
+  #modal-root:not(.hidden), #modal-root:not(.hidden) #modal-card,
+  #toast-root > *, .tx-flash,
+  #ardeva-splash .splash-logo, #ardeva-splash .splash-word {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+body.reduced-motion #modal-root:not(.hidden),
+body.reduced-motion #modal-root:not(.hidden) #modal-card,
+body.reduced-motion #toast-root > *,
+body.reduced-motion .tx-flash,
+body.reduced-motion #ardeva-splash .splash-logo,
+body.reduced-motion #ardeva-splash .splash-word {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+}
+body.reduced-motion button:active:not(:disabled),
+body.reduced-motion [data-action]:active:not(:disabled) {
+  transform: none;
+}
+
+/* ===== ARDEVA · M2 — Pantalla viva ===== */
+
+/* Barrido de letras en títulos clave */
+.anim-text-sweep {
+  clip-path: inset(0 100% 0 0);
+  animation: ardevaTextSweep 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaTextSweep {
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* Filas de movimientos: entran de abajo con stagger */
+.anim-row-up {
+  opacity: 0;
+  transform: translateY(14px);
+  animation: ardevaRowUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 45ms);
+}
+@keyframes ardevaRowUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Barras del flujo de 6 meses: crecen desde la línea base */
+.anim-bar-grow {
+  transform-origin: bottom;
+  transform: scaleY(0);
+  animation: ardevaBarGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 45ms);
+}
+@keyframes ardevaBarGrow {
+  to { transform: scaleY(1); }
+}
+
+/* Curva de área: dibujo de línea + reveal de relleno + pop del punto */
+.anim-area-fill {
+  clip-path: inset(0 100% 0 0);
+  animation: ardevaAreaFill 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaAreaFill {
+  to { clip-path: inset(0 0 0 0); }
+}
+.anim-line-draw {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  animation: ardevaLineDraw 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaLineDraw {
+  to { stroke-dashoffset: 0; }
+}
+.anim-point-pop {
+  transform-origin: center;
+  transform: scale(0);
+  animation: ardevaPointPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 560ms both;
+}
+@keyframes ardevaPointPop {
+  to { transform: scale(1); }
+}
+
+/* Barra de ritmo: llenado tipo carga (el ancho lo maneja JS inline) */
+.anim-pace-fill {
+  transition: width 550ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Latido cardíaco sutil para presupuesto excedido (1... 2...) */
+.pace-heartbeat .anim-pace-fill,
+.pace-heartbeat [data-pace-exceeded] {
+  animation: ardevaHeartbeat 1.15s ease-in-out infinite;
+}
+@keyframes ardevaHeartbeat {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  12% { transform: scale(1.045); filter: brightness(1.25); }
+  24% { transform: scale(1); filter: brightness(1); }
+  36% { transform: scale(1.035); filter: brightness(1.18); }
+  48% { transform: scale(1); filter: brightness(1); }
+}
+
+/* Banner de bienvenida de mes (glassmorphism, no bloquea) */
+#ardeva-month-banner {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%) translateY(-18px);
+  z-index: 9997;
+  pointer-events: none;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(250, 249, 245, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(216, 212, 201, 0.9);
+  color: #24221f;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 30px rgba(36, 34, 31, 0.12);
+  opacity: 0;
+  transition: opacity 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dark #ardeva-month-banner {
+  background: rgba(19, 23, 29, 0.82);
+  border-color: rgba(51, 65, 85, 0.85);
+  color: #f1f5f9;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+#ardeva-month-banner.ardeva-banner-in {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+#ardeva-month-banner.ardeva-banner-out {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-text-sweep, .anim-row-up, .anim-bar-grow, .anim-area-fill,
+  .anim-line-draw, .anim-point-pop, .anim-pace-fill, .pace-heartbeat .anim-pace-fill,
+  .pace-heartbeat [data-pace-exceeded], #ardeva-month-banner {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+body.reduced-motion .anim-text-sweep, body.reduced-motion .anim-row-up,
+body.reduced-motion .anim-bar-grow, body.reduced-motion .anim-area-fill,
+body.reduced-motion .anim-line-draw, body.reduced-motion .anim-point-pop,
+body.reduced-motion .anim-pace-fill, body.reduced-motion #ardeva-month-banner {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* ===== ARDEVA · M3 — Escenas de transición por pestaña ===== */
+
+#ardeva-tab-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 9996;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+#ardeva-tab-stage.ardeva-stage-in { opacity: 1; }
+#ardeva-tab-stage.ardeva-stage-out { opacity: 0; transition: opacity 160ms ease; }
+
+.ardeva-scene { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.ardeva-scene > * { pointer-events: none; }
+
+/* --- Inicio: barrido vertical rápido --- */
+.ardeva-scene-inicio .sweep-panel {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, var(--sc-accent, #10b981), var(--sc-accent2, #059669));
+  transform: translateY(-101%);
+  animation: ardevaSceneSweep 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaSceneSweep {
+  0% { transform: translateY(-101%); }
+  55% { transform: translateY(0); }
+  100% { transform: translateY(101%); }
+}
+
+/* --- Cuentas: tarjeta Deudas se parte --- */
+.scene-cuentas { gap: 28px; }
+.scene-card {
+  width: 150px; height: 96px; border-radius: 18px; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  font-weight: 800; font-size: 13px; letter-spacing: 0.02em;
+  box-shadow: 0 14px 34px rgba(0,0,0,0.18);
+  animation: ardevaSceneCardIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.scene-card-ok {
+  background: linear-gradient(160deg, #10b981, #059669); color: #fff;
+}
+.scene-card-debt {
+  background: linear-gradient(160deg, #fb7185, #e11d48); color: #fff;
+  animation: ardevaSceneCardIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both, ardevaDebtCrack 500ms ease-in-out 300ms both;
+}
+.scene-card-debt::after {
+  content: ''; position: absolute; inset: 0; border-radius: 18px;
+  background: linear-gradient(115deg, transparent 46%, rgba(0,0,0,0.35) 47%, rgba(0,0,0,0.35) 49%, transparent 50%, transparent 52%, rgba(0,0,0,0.3) 53%, rgba(0,0,0,0.3) 55%, transparent 56%);
+  animation: ardevaDebtCrackFlash 500ms ease-in-out 300ms both;
+}
+@keyframes ardevaSceneCardIn {
+  from { opacity: 0; transform: translateY(26px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ardevaDebtCrack {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  30% { transform: translateX(-4px) rotate(-1.4deg); }
+  60% { transform: translateX(3px) rotate(0.9deg); }
+}
+@keyframes ardevaDebtCrackFlash {
+  0%, 100% { opacity: 0; }
+  45%, 70% { opacity: 1; }
+}
+.scene-crack-line {
+  position: absolute; left: 50%; top: 8%; width: 2px; height: 84%;
+  background: rgba(255,255,255,0.85);
+  transform: translateX(-50%) rotate(8deg);
+  animation: ardevaCrackGrow 420ms ease-out 320ms both;
+}
+@keyframes ardevaCrackGrow {
+  from { transform: translateX(-50%) rotate(8deg) scaleY(0); transform-origin: top; }
+  to { transform: translateX(-50%) rotate(8deg) scaleY(1); transform-origin: top; }
+}
+.ardeva-scene-cuentas .scene-wipe {
+  position: absolute; left: 0; right: 0; bottom: -2px; height: 34%;
+  background: linear-gradient(180deg, #0d9488, #0f766e);
+  transform: translateY(102%);
+  animation: ardevaWipeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) 430ms both;
+}
+@keyframes ardevaWipeUp {
+  to { transform: translateY(0); }
+}
+
+/* --- Resumen: rueda que viaja --- */
+.scene-wheel-wrap { perspective: 700px; }
+.scene-wheel {
+  width: 190px; height: 190px; border-radius: 50%;
+  background: conic-gradient(#8b5cf6 0 28%, #6366f1 28% 55%, #38bdf8 55% 78%, #f59e0b 78% 100%);
+  -webkit-mask: radial-gradient(circle, transparent 56%, #000 57%);
+  mask: radial-gradient(circle, transparent 56%, #000 57%);
+  box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  animation: ardevaWheelSpin 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaWheelSpin {
+  0% { transform: rotate(0) scale(1); opacity: 1; }
+  45% { transform: rotate(300deg) scale(1.08); opacity: 1; }
+  100% { transform: rotate(360deg) scale(0.5) translate(90px, 60px); opacity: 0; }
+}
+
+/* --- Presupuesto: barras → línea → palabra --- */
+.scene-bars { display: flex; align-items: flex-end; gap: 18px; height: 170px; }
+.scene-bar {
+  width: 44px; border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(180deg, var(--sc-accent, #f59e0b), #d97706);
+  transform-origin: bottom;
+  animation: ardevaBarOsc 260ms ease-in-out both, ardevaBarFlatten 200ms cubic-bezier(0.4, 0, 0.2, 1) 260ms both;
+}
+.scene-bar:nth-child(1) { height: 120px; animation-delay: 0ms, 260ms; }
+.scene-bar:nth-child(2) { height: 150px; animation-delay: 60ms, 260ms; }
+.scene-bar:nth-child(3) { height: 95px;  animation-delay: 120ms, 260ms; }
+@keyframes ardevaBarOsc {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-14px) scaleY(1.06); }
+}
+@keyframes ardevaBarFlatten {
+  to { transform: translateY(18px) scaleY(0.28); height: 100%; }
+}
+.scene-budget-line {
+  position: absolute; left: 12%; right: 12%; top: 62%; height: 4px; border-radius: 4px;
+  background: var(--sc-accent, #f59e0b);
+  transform: scaleX(0); transform-origin: left center;
+  animation: ardevaLineGrow 200ms ease-out 440ms both, ardevaLineToWord 240ms ease-in 640ms both;
+}
+@keyframes ardevaLineGrow { to { transform: scaleX(1); } }
+@keyframes ardevaLineToWord {
+  to { transform: scaleX(1) scaleY(14); opacity: 0; }
+}
+.scene-budget-word {
+  font-size: clamp(30px, 7vw, 54px); font-weight: 900; letter-spacing: -0.02em;
+  color: var(--sc-accent, #f59e0b); opacity: 0;
+  animation: ardevaWordIn 220ms cubic-bezier(0.22, 1, 0.36, 1) 620ms both, ardevaWordOut 140ms ease 800ms both;
+}
+@keyframes ardevaWordIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.92); letter-spacing: 0.3em; }
+  to { opacity: 1; transform: translateY(0) scale(1); letter-spacing: -0.02em; }
+}
+@keyframes ardevaWordOut { to { opacity: 0; transform: translateY(-8px); } }
+
+/* --- Metas: diana + dardo --- */
+.scene-target { position: relative; width: 180px; height: 180px; }
+.scene-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 14px solid var(--sc-accent, #ec4899);
+  animation: ardevaTargetIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.scene-ring.r2 { inset: 34px; border-width: 10px; border-color: #f43f5e; animation-delay: 60ms; }
+.scene-ring.r3 { inset: 62px; border-width: 8px;  border-color: #fff; animation-delay: 120ms; }
+.scene-ring.r4 { inset: 82px; border-width: 6px;  border-color: #f43f5e; animation-delay: 180ms; }
+.scene-ring.r5 { inset: 96px; border-radius: 50%; background: #f43f5e; border: none; animation-delay: 240ms; }
+@keyframes ardevaTargetIn {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.scene-dart {
+  position: absolute; left: -90px; top: 50%; width: 120px; height: 8px;
+  background: linear-gradient(90deg, #94a3b8, #e2e8f0);
+  border-radius: 6px; transform-origin: left center;
+  animation: ardevaDartFly 420ms cubic-bezier(0.5, 0, 0.3, 1) 300ms both;
+}
+.scene-dart::after {
+  content: ''; position: absolute; right: -14px; top: -5px;
+  border-left: 22px solid #e2e8f0; border-top: 9px solid transparent; border-bottom: 9px solid transparent;
+}
+@keyframes ardevaDartFly {
+  0% { transform: translate(0, -140px) rotate(38deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(190px, 140px) rotate(38deg); opacity: 1; }
+}
+.scene-ripple {
+  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px;
+  border-radius: 50%; border: 3px solid var(--sc-accent, #ec4899);
+  transform: translate(-50%, -50%) scale(0);
+  animation: ardevaRipple 420ms ease-out 700ms both;
+}
+@keyframes ardevaRipple {
+  to { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
+}
+.scene-target-hit { animation: ardevaTargetHit 300ms ease-out 700ms both; }
+@keyframes ardevaTargetHit {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.92); }
+  70% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ardeva-tab-stage, .ardeva-scene, .scene-card, .scene-bar, .scene-ring,
+  .scene-dart, .scene-ripple, .scene-budget-word, .sweep-panel,
+  .scene-target, .scene-crack-line, .ardeva-scene-cuentas .scene-wipe {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+body.reduced-motion #ardeva-tab-stage, body.reduced-motion .ardeva-scene,
+body.reduced-motion .scene-card, body.reduced-motion .scene-bar,
+body.reduced-motion .scene-ring, body.reduced-motion .scene-dart,
+body.reduced-motion .scene-budget-word, body.reduced-motion .sweep-panel,
+body.reduced-motion .scene-target, body.reduced-motion .scene-crack-line,
+body.reduced-motion .ardeva-scene-cuentas .scene-wipe {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* ===== ARDEVA · M4 — Dona secuencial, foco, tooltips y morphing ===== */
+
+/* Dona: dibujo secuencial por stroke-dashoffset */
+.donut-seg {
+  transition: stroke-dashoffset 620ms cubic-bezier(0.22, 1, 0.36, 1),
+              stroke-width 220ms ease, opacity 220ms ease, filter 220ms ease;
+}
+.donut-seg.is-dim { opacity: 0.22; filter: saturate(0.25); }
+.donut-seg.is-active { stroke-width: 30; }
+svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; filter: saturate(0.25); }
+
+/* Filas de leyenda: aparecen sincronizadas con cada color (~40ms después) */
+.donut-legend-row {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 150ms ease, opacity 200ms ease;
+}
+.donut-legend-row.leg-in { opacity: 1; transform: translateX(0); }
+.donut-legend-row.is-dim { opacity: 0.3; filter: saturate(0.3); }
+.donut-legend-row.is-active { background-color: rgba(127, 127, 127, 0.12); }
+
+/* Tooltip flotante de gráficas */
+#ardeva-chart-tooltip {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  max-width: 240px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(36, 34, 31, 0.94);
+  color: #faf9f5;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition: opacity 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#ardeva-chart-tooltip.tip-on { opacity: 1; transform: translateY(0) scale(1); }
+#ardeva-chart-tooltip::after {
+  content: '';
+  position: absolute; left: 50%; bottom: -5px;
+  width: 10px; height: 10px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+.dark #ardeva-chart-tooltip {
+  background: rgba(241, 245, 249, 0.96);
+  color: #13171d;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Barras y puntos: micro-aumento al hover */
+[data-chart-svg] .chart-bar-rect,
+[data-chart-svg] .chart-line-dot {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, filter 180ms ease;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+[data-chart-svg] .chart-bar-rect:hover,
+[data-chart-svg] .chart-bar-rect.tip-hot {
+  transform: scaleY(1.06);
+  filter: brightness(1.18);
+}
+[data-chart-svg] .chart-line-dot {
+  transform-origin: center;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 180ms ease;
+}
+[data-chart-svg] .chart-line-dot:hover,
+[data-chart-svg] .chart-line-dot.tip-hot {
+  transform: scale(1.7);
+}
+[data-chart-svg] .chart-line-dot.tip-hot::after {
+  content: '';
+  position: absolute; inset: -7px; border-radius: 50%;
+  border: 2px solid currentColor; opacity: 0.5;
+  animation: ardevaHalo 600ms ease-out infinite;
+}
+@keyframes ardevaHalo {
+  from { transform: scale(0.6); opacity: 0.6; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
+/* Entrada de gráficas nuevas (post morph / cambio de datos) */
+.chart-enter .chart-bar-rect {
+  animation: ardevaBarGrowM4 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--bar-i, 0) * 40ms);
+}
+@keyframes ardevaBarGrowM4 {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.chart-enter .chart-line-poly {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: ardevaLineDrawM4 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaLineDrawM4 { to { stroke-dashoffset: 0; } }
+.chart-enter .chart-line-dot {
+  animation: ardevaPointPopM4 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(500ms + var(--dot-i, 0) * 45ms);
+}
+@keyframes ardevaPointPopM4 {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+/* Panel de detalle de categoría enfocada */
+.cat-focus-panel {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, margin 380ms ease;
+  margin-top: 0;
+}
+.cat-focus-panel.open {
+  max-height: 480px;
+  opacity: 1;
+  margin-top: 14px;
+}
+.cat-focus-panel .panel-inner { padding-top: 4px; }
+
+/* Morph clone del gráfico saliente */
+#ardeva-chart-morph {
+  position: fixed;
+  z-index: 9995;
+  pointer-events: none;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease;
+}
+#ardeva-chart-morph.morph-out {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donut-seg, .donut-legend-row, .chart-bar-rect, .chart-line-dot,
+  .chart-enter .chart-bar-rect, .chart-enter .chart-line-poly,
+  .chart-enter .chart-line-dot, .cat-focus-panel, #ardeva-chart-morph,
+  #ardeva-chart-tooltip { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+body.reduced-motion .donut-seg, body.reduced-motion .donut-legend-row,
+body.reduced-motion .chart-bar-rect, body.reduced-motion .chart-line-dot,
+body.reduced-motion .cat-focus-panel, body.reduced-motion #ardeva-chart-morph,
+body.reduced-motion #ardeva-chart-tooltip { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+
+/* ===== ARDEVA · M5 — Tanque con oleaje, tensión y presupuesto reventado ===== */
+
+/* Líquido: sube desde el fondo al montar (750ms) */
+.budget-liquid {
+  transform: translateY(105%);
+  animation: ardevaLiquidRise 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaLiquidRise {
+  to { transform: translateY(0); }
+}
+
+/* Ondas: doble ancho (360px) en bucle horizontal a distinta velocidad */
+.budget-waves .wave-a {
+  animation: ardevaWaveA 5.2s linear infinite;
+}
+.budget-waves .wave-b {
+  animation: ardevaWaveB 3.6s linear infinite reverse;
+}
+@keyframes ardevaWaveA {
+  from { transform: translateX(0); }
+  to { transform: translateX(-180px); }
+}
+@keyframes ardevaWaveB {
+  from { transform: translateX(-90px); }
+  to { transform: translateX(90px); }
+}
+
+/* Estado 2 — al límite: tiritón de tensión */
+.budget-limit-sphere .budget-sphere-svg {
+  animation: ardevaTremble 900ms ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes ardevaTremble {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-1.6px, 0.8px) rotate(-0.5deg); }
+  40% { transform: translate(1.4px, -0.9px) rotate(0.4deg); }
+  60% { transform: translate(-1.1px, -0.6px) rotate(-0.3deg); }
+  80% { transform: translate(0.9px, 0.7px) rotate(0.25deg); }
+}
+.budget-limit-sphere .budget-cracks { animation: ardevaCrackFlicker 1.8s ease-in-out infinite; }
+@keyframes ardevaCrackFlicker {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
+
+/* Estado 3 — reventado: estallido inicial + estado fracturado */
+.budget-exploded-sphere .budget-sphere-svg {
+  animation: ardevaBurst 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center;
+}
+@keyframes ardevaBurst {
+  0% { transform: scale(1); }
+  18% { transform: scale(1.09) rotate(-2deg); }
+  38% { transform: scale(0.94) rotate(1.6deg); }
+  58% { transform: scale(1.04) rotate(-0.8deg); }
+  78% { transform: scale(0.98) rotate(0.4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.budget-exploded-sphere .budget-cracks { opacity: 0.9; }
+.budget-exploded-sphere .budget-burst-debris circle {
+  animation: ardevaDebris 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.budget-exploded-sphere .budget-burst-debris circle:nth-child(2n) { animation-delay: 60ms; }
+.budget-exploded-sphere .budget-burst-debris circle:nth-child(3n) { animation-delay: 120ms; }
+@keyframes ardevaDebris {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(var(--dx, 14px), var(--dy, -18px)) scale(1); opacity: 0.85; }
+}
+.budget-exploded-sphere .budget-liquid { animation: ardevaLiquidRise 750ms cubic-bezier(0.22,1,0.36,1) both, ardevaSlosh 2.4s ease-in-out 800ms infinite; }
+@keyframes ardevaSlosh {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3px) rotate(0.6deg); }
+}
+
+/* Pulso discreto en "Pasado por $X" */
+.budget-over-pulse { animation: ardevaOverPulse 1.6s ease-in-out infinite; }
+@keyframes ardevaOverPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ===== Paleta budget-exploded (claro y oscuro, sobria) ===== */
+.budget-exploded section,
+.budget-exploded > section {
+  background: #FBF2F2 !important;
+  border-color: rgba(190, 18, 60, 0.28) !important;
+}
+.budget-exploded .text-paper-900 { color: #3a2320 !important; }
+.budget-exploded [class*="text-rose"] { color: #be123c !important; }
+.dark .budget-exploded section,
+.dark .budget-exploded > section {
+  background: #181014 !important;
+  border-color: rgba(225, 29, 72, 0.35) !important;
+}
+.dark .budget-exploded .text-paper-900,
+.dark .budget-exploded .text-white { color: #f5e8ea !important; }
+.dark .budget-exploded [class*="text-rose"] { color: #fb7185 !important; }
+.budget-exploded .bg-paper-100\/80,
+.budget-exploded .bg-paper-200\/80 { background: rgba(190, 18, 60, 0.07) !important; }
+.dark .budget-exploded .bg-obsidian-800\/70,
+.dark .budget-exploded .bg-obsidian-800 { background: rgba(225, 29, 72, 0.10) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-liquid, .budget-waves .wave-a, .budget-waves .wave-b,
+  .budget-limit-sphere .budget-sphere-svg, .budget-cracks,
+  .budget-exploded-sphere .budget-sphere-svg, .budget-burst-debris circle,
+  .budget-over-pulse { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+body.reduced-motion .budget-liquid, body.reduced-motion .budget-waves .wave-a,
+body.reduced-motion .budget-waves .wave-b, body.reduced-motion .budget-limit-sphere .budget-sphere-svg,
+body.reduced-motion .budget-cracks, body.reduced-motion .budget-exploded-sphere .budget-sphere-svg,
+body.reduced-motion .budget-over-pulse { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+
+/* ===== ARDEVA · M6 — Cartola: escaneo, conteo KPI, flash esmeralda ===== */
+
+/* Micro-escaneo al pasar de input → review (~320ms) */
+.imp-scan-overlay {
+  position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background: rgba(250, 249, 245, 0.55);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+  border-radius: inherit;
+  overflow: hidden;
+}
+.dark .imp-scan-overlay { background: rgba(13, 16, 20, 0.55); }
+.imp-scan-line {
+  position: absolute; left: 4%; right: 4%; height: 3px; top: 0;
+  border-radius: 4px;
+  background: linear-gradient(90deg, transparent, var(--ardeva-accent, #10b981), #34d399, var(--ardeva-accent, #10b981), transparent);
+  box-shadow: 0 0 18px 3px rgba(52, 211, 153, 0.55);
+  animation: ardevaScanSweep 320ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes ardevaScanSweep {
+  from { top: 2%; opacity: 0; }
+  15% { opacity: 1; }
+  to { top: 96%; opacity: 0; }
+}
+
+/* Destello esmeralda al clasificar fila (350ms, sin mover scroll) */
+.imp-flash-emerald {
+  animation: ardevaImpFlash 350ms ease-out both;
+}
+@keyframes ardevaImpFlash {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); background-color: rgba(16, 185, 129, 0.14); }
+  100% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); background-color: transparent; }
+}
+
+/* KPIs del review: entrada + conteo rápido */
+.imp-kpi-pop {
+  animation: ardevaKpiPop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaKpiPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imp-scan-line, .imp-flash-emerald, .imp-kpi-pop { animation-duration: 0.01ms !important; }
+}
+body.reduced-motion .imp-scan-line, body.reduced-motion .imp-flash-emerald,
+body.reduced-motion .imp-kpi-pop { animation-duration: 0.01ms !important; }

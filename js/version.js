@@ -3,12 +3,13 @@
   'use strict';
 
   window.ARDEVA_VERSION = {
-    major: 4,
-    fix: 5,
-    tag: 'v4 · fix 4.5',
-    shortTag: 'v4.5',
+    major: 5,
+    fix: 0,
+    tag: 'v5.0',
+    shortTag: 'v5.0',
     updatedAt: '17 dic 2026',
     changelog: [
+      { ver: 'v5.0', summary: 'Mega Update de Animaciones: splash ARDEVA, odómetro numérico, gráficas y morphing en Resumen, tanque con oleaje y alerta roja en Presupuesto, cortinillas por pestaña y limpieza de código.' },
       { ver: 'v4 · fix 4.5', summary: 'Fix scroll en revisión de cartola (66+ mov.), filtro Por clasificar y sistema de versiones.' },
       { ver: 'v4 · fix 4.4', summary: 'Selectores desplegables custom estilo ARDEVA, datepicker adaptado y textos pulidos.' },
       { ver: 'v4 · fix 4.3', summary: 'PWA modular offline (manifest + Service Worker) y despliegue en GitHub Pages.' },

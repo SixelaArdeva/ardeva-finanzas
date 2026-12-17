@@ -16,6 +16,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="stylesheet" href="./css/ardeva.css" />
+  <link rel="stylesheet" href="./css/animations.css" />
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -672,6 +673,7 @@
         summaryRange: 'M',      // S | M | A | MAX
         summaryType: 'expense', // expense | income | savings
         summaryChart: 'donut',  // donut | bar | line
+        focusedSummaryCatId: null, // categoría enfocada en Resumen (dona)
         hidePulse: false,       // F3-3 · tarjeta Pulso Serano descartada en esta sesión
         importDraft: null,      // Estado temporal del asistente de importación de cartolas
         cloudInboxItems: [],    // F3-6 · compras detectadas desde correo (bandeja nube)
@@ -688,6 +690,7 @@
         const html = document.documentElement;
         const isDark = db.settings.theme === 'dark';
         html.classList.toggle('dark', isDark);
+        document.body.classList.toggle('reduced-motion', db.settings.motionLevel === 'subtle');
         document.getElementById('meta-theme-color')?.setAttribute('content', isDark ? '#0D1014' : '#F2F0EA');
 
         const accent = getAccent();
@@ -1694,9 +1697,12 @@
         const circumference = 2 * Math.PI * r;
         let offset = 0;
 
-        const slices = breakdown.map(item => {
+        const focusId = ui.focusedSummaryCatId || null;
+        const slices = breakdown.map((item, si) => {
           const frac = item.total / total;
           const dash = Math.max(2, frac * circumference);
+          const isFocus = focusId === item.cat.id;
+          const isDim = !!focusId && !isFocus;
           const seg = `
             <circle
               cx="${cx}" cy="${cy}" r="${r}"
@@ -1710,30 +1716,35 @@
               data-donut-label="${esc(item.cat.name)}"
               data-donut-amount="${esc(formatCLP(item.total))}"
               data-donut-pct="${(frac * 100).toFixed(1)}%"
-              class="cursor-pointer transition-opacity duration-150 hover:opacity-85"
+              data-donut-count="${item.count}"
+              data-donut-idx="${si}"
+              class="donut-seg cursor-pointer transition-opacity duration-150 hover:opacity-85 ${isFocus ? 'is-active' : ''} ${isDim ? 'is-dim' : ''}"
             />
           `;
           offset += dash;
           return seg;
         }).join('');
+        const focusItem = focusId ? breakdown.find(b => b.cat.id === focusId) : null;
 
         return `
           <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
             <div class="relative w-52 h-52 shrink-0 flex items-center justify-center">
-              <svg viewBox="0 0 ${size} ${size}" class="w-full h-full" role="img" aria-label="Distribución por categoría">
+              <svg viewBox="0 0 ${size} ${size}" class="w-full h-full ${focusId ? 'has-donut-focus' : ''}" data-chart-svg="donut" data-total-value="${esc(formatCLP(total))}" data-total-pct="100%" role="img" aria-label="Distribución por categoría">
                 ${slices}
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                <span id="donut-center-label" class="text-[11px] font-semibold text-paper-500 dark:text-slate-400 truncate max-w-[116px]">Total</span>
-                <span id="donut-center-value" class="text-base font-extrabold tabular-nums text-paper-900 dark:text-white">${formatCLP(total)}</span>
-                <span id="donut-center-pct" class="text-[11px] font-bold text-paper-500 dark:text-slate-400">100%</span>
+                <span id="donut-center-label" class="text-[11px] font-semibold text-paper-500 dark:text-slate-400 truncate max-w-[116px]">${focusItem ? esc(focusItem.cat.name) : 'Total'}</span>
+                <span id="donut-center-value" class="text-base font-extrabold tabular-nums text-paper-900 dark:text-white">${focusItem ? formatCLP(focusItem.total) : formatCLP(total)}</span>
+                <span id="donut-center-pct" class="text-[11px] font-bold text-paper-500 dark:text-slate-400">${focusItem ? ((focusItem.total / total) * 100).toFixed(1) + '%' : '100%'}</span>
               </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-1 gap-2 w-full sm:w-52">
-              ${breakdown.slice(0, 6).map(item => {
+              ${breakdown.slice(0, 6).map((item, li) => {
                 const pct = ((item.total / total) * 100).toFixed(1);
+                const lFocus = focusId === item.cat.id;
+                const lDim = !!focusId && !lFocus;
                 return `
-                  <button type="button" data-filter-cat="${item.cat.id}" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-paper-200/70 dark:hover:bg-obsidian-800 text-left transition">
+                  <button type="button" data-donut-slice="${item.cat.id}" data-donut-label="${esc(item.cat.name)}" data-donut-amount="${esc(formatCLP(item.total))}" data-donut-pct="${pct}%" data-donut-count="${item.count}" class="donut-legend-row ${lFocus ? 'is-active' : ''} ${lDim ? 'is-dim' : ''} flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-paper-200/70 dark:hover:bg-obsidian-800 text-left transition" style="transition-delay:${li * 40}ms">
                     <span class="flex items-center gap-2 min-w-0">
                       <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.cat.color}"></span>
                       <span class="text-xs font-semibold truncate">${esc(item.cat.name)}</span>
@@ -1757,13 +1768,16 @@
         const useMonthBucket = ui.summaryRange === 'A' || ui.summaryRange === 'MAX';
         txList.forEach(tx => {
           const key = useMonthBucket ? String(tx.dateYMD || '').slice(0, 7) : String(tx.dateYMD || '');
-          byBucket.set(key, (byBucket.get(key) || 0) + (Number(tx.amount) || 0));
+          const prev = byBucket.get(key) || { sum: 0, count: 0 };
+          prev.sum += Number(tx.amount) || 0;
+          prev.count += 1;
+          byBucket.set(key, prev);
         });
 
         const entries = Array.from(byBucket.entries())
           .sort((a, b) => a[0].localeCompare(b[0]))
           .slice(-12)
-          .map(([k, value]) => {
+          .map(([k, v]) => {
             let label = k;
             if (useMonthBucket) {
               const parts = k.split('-').map(Number);
@@ -1771,7 +1785,7 @@
             } else {
               label = k.slice(8, 10);
             }
-            return { key: k, label, value };
+            return { key: k, label, value: v.sum, count: v.count };
           });
 
         const w = 440;
@@ -1801,9 +1815,14 @@
             const x = padL + step * i + (step - bw) / 2;
             const bh = Math.max(3, (e.value / maxVal) * plotH);
             const y = padT + plotH - bh;
+            const prev = i > 0 ? entries[i - 1].value : null;
+            const delta = prev != null ? e.value - prev : null;
             return `
-              <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" opacity="0.88">
-                <title>${e.label}: ${formatCLP(e.value)}</title>
+              <rect class="chart-bar-rect" style="--bar-i:${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" opacity="0.88"
+                data-tip-label="${esc(e.label)}"
+                data-tip-value="${esc(formatCLP(e.value))}"
+                data-tip-count="${e.count}"
+                data-tip-prev="${delta != null ? (delta >= 0 ? '+' : '') + esc(formatCLP(delta)) : ''}">
               </rect>
               <text x="${(x + bw / 2).toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.6">${e.label}</text>
             `;
@@ -1816,18 +1835,24 @@
           });
           const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
           geom = `
-            ${pts.length > 1 ? `<polyline points="${poly}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
-            ${pts.map(p => `
-              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#FAF9F5" stroke="${color}" stroke-width="2.2">
-                <title>${p.label}: ${formatCLP(p.value)}</title>
+            ${pts.length > 1 ? `<polyline class="chart-line-poly" points="${poly}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+            ${pts.map((p, pi) => {
+              const prev = pi > 0 ? pts[pi - 1].value : null;
+              const delta = prev != null ? p.value - prev : null;
+              return `
+              <circle class="chart-line-dot" style="--dot-i:${pi}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#FAF9F5" stroke="${color}" stroke-width="2.2"
+                data-tip-label="${esc(p.label)}"
+                data-tip-value="${esc(formatCLP(p.value))}"
+                data-tip-count="${p.count}"
+                data-tip-prev="${delta != null ? (delta >= 0 ? '+' : '') + esc(formatCLP(delta)) : ''}">
               </circle>
               <text x="${p.x.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.6">${p.label}</text>
-            `).join('')}
+            `;}).join('')}
           `;
         }
 
         return `
-          <svg viewBox="0 0 ${w} ${h}" class="w-full h-44 text-paper-700 dark:text-slate-300" role="img" aria-label="Tendencia del período">
+          <svg viewBox="0 0 ${w} ${h}" class="w-full h-44 text-paper-700 dark:text-slate-300" data-chart-svg="${mode}" role="img" aria-label="Tendencia del período">
             ${yGrid}
             ${geom}
           </svg>
@@ -1836,28 +1861,53 @@
 
       // Esfera con onda dinámica para Presupuesto
       function renderBudgetWaveSVG(spent, budget, accent) {
-        const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
-        const fillColor = pct >= 100 ? '#e11d48' : (pct >= 80 ? '#d97706' : accent.hex);
-        const yLevel = 160 - (pct / 100) * 140;
+        const rawPct = budget > 0 ? (spent / budget) * 100 : 0;
+        const pct = Math.min(100, Math.round(rawPct));
+        const isLimit = rawPct >= 90 && rawPct <= 100;
+        const isExploded = rawPct > 100;
+        const fillColor = isExploded ? '#e11d48' : (isLimit ? '#f59e0b' : accent.hex);
+        const fillColor2 = isExploded ? '#be123c' : (isLimit ? '#d97706' : accent.hex);
+        // Nivel del líquido: desde el fondo hacia arriba (0% abajo → 100% arriba)
+        const liqTop = 180 - (pct / 100) * 160; // dentro del viewBox 180x180
+        const stateCls = isExploded ? 'budget-exploded-sphere' : (isLimit ? 'budget-limit-sphere' : '');
+        const crackSvg = (isLimit || isExploded) ? `
+          <g class="budget-cracks" stroke="rgba(255,255,255,0.5)" stroke-width="1.4" fill="none" stroke-linecap="round">
+            <path d="M90 22 l-8 18 l10 14 l-6 20" />
+            <path d="M90 22 l14 10 l-4 16 l12 12" />
+            <path d="M52 96 l14 -8 l8 12 l16 -6" />
+            <path d="M128 118 l-12 -10 l-6 14 l-14 -4" />
+          </g>` : '';
+        const burstSvg = isExploded ? `
+          <g class="budget-burst-debris" fill="${fillColor}">
+            <circle cx="66" cy="60" r="3.2" /><circle cx="112" cy="52" r="2.4" />
+            <circle cx="84" cy="40" r="2" /><circle cx="120" cy="86" r="3" />
+            <circle cx="58" cy="110" r="2.2" /><circle cx="104" cy="128" r="2.8" />
+          </g>` : '';
         return `
-          <div class="relative w-44 h-44 mx-auto flex items-center justify-center">
-            <svg viewBox="0 0 180 180" class="w-full h-full" role="img" aria-label="Progreso de presupuesto">
+          <div class="relative w-44 h-44 mx-auto flex items-center justify-center ${stateCls}">
+            <svg viewBox="0 0 180 180" class="w-full h-full budget-sphere-svg" role="img" aria-label="Progreso de presupuesto">
               <defs>
                 <clipPath id="waveCircleClip">
                   <circle cx="90" cy="90" r="80" />
                 </clipPath>
               </defs>
               <circle cx="90" cy="90" r="82" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="2.5" />
+              ${crackSvg}
               <g clip-path="url(#waveCircleClip)">
                 <rect x="0" y="0" width="180" height="180" fill="currentColor" fill-opacity="0.04" />
-                <path d="M 0 ${yLevel} Q 45 ${yLevel - 10} 90 ${yLevel} T 180 ${yLevel} L 180 180 L 0 180 Z" fill="${fillColor}" fill-opacity="0.22" />
-                <path d="M 0 ${yLevel + 6} Q 45 ${yLevel + 14} 90 ${yLevel + 6} T 180 ${yLevel + 6} L 180 180 L 0 180 Z" fill="${fillColor}" fill-opacity="0.45" />
+                <g class="budget-liquid" style="--liq-y:${liqTop.toFixed(1)}">
+                  <g class="budget-waves">
+                    <path class="wave-a" d="M -90 0 Q -45 -9 0 0 T 90 0 T 180 0 T 270 0 L 270 200 L -90 200 Z" fill="${fillColor}" fill-opacity="0.5" transform="translate(0 ${liqTop.toFixed(1)})" />
+                    <path class="wave-b" d="M -90 0 Q -22.5 8 45 0 T 180 0 T 270 0 L 270 200 L -90 200 Z" fill="${fillColor2}" fill-opacity="0.55" transform="translate(0 ${(liqTop + 5).toFixed(1)})" />
+                  </g>
+                </g>
               </g>
+              ${burstSvg}
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
               <span class="text-[11px] font-semibold text-paper-500 dark:text-slate-400">Gastado</span>
               <span class="text-lg font-extrabold tabular-nums text-paper-900 dark:text-white">${formatCLP(spent)}</span>
-              <span class="mt-0.5 text-xs font-bold tabular-nums" style="color:${fillColor}">${pct}% del límite</span>
+              <span class="mt-0.5 text-xs font-bold tabular-nums" style="color:${fillColor}">${isExploded ? `${Math.round(rawPct)}% ¡Reventado!` : pct + '% del límite'}</span>
             </div>
           </div>
         `;
@@ -2079,12 +2129,14 @@
           ? monthlyBudget
           : (typeof getCategoryBudgetsTotal === 'function' ? getCategoryBudgetsTotal().totalAssigned : 0);
         const spentPct = budgetRef > 0 ? Math.min(100, Math.round((totals.expense / budgetRef) * 100)) : 0;
+        const rawSpentPct = budgetRef > 0 ? Math.round((totals.expense / budgetRef) * 100) : 0;
+        const isOverBudget = budgetRef > 0 && totals.expense > budgetRef;
 
         return {
           totalDays, isCurrent, isPast, isFuture,
           elapsedDays, remainingDays, timePct,
           freeReal, safeDailyCap, todaySpent, avgDailySpent,
-          budgetRef, spentPct,
+          budgetRef, spentPct, rawSpentPct, isOverBudget,
         };
       }
 
@@ -2202,7 +2254,7 @@
                 <div class="flex items-start justify-between gap-2">
                   <div>
                     <div class="text-xs font-semibold uppercase tracking-wider text-paper-500 dark:text-slate-400">Disponible para gastar · ${MONTHS_ES[ui.viewMonth]}</div>
-                    <div class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${totals.availableBalance >= 0 ? 'text-paper-900 dark:text-white' : 'text-rose-600 dark:text-rose-400'}">
+                    <div class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${totals.availableBalance >= 0 ? 'text-paper-900 dark:text-white' : 'text-rose-600 dark:text-rose-400'}" data-anim-num="${totals.availableBalance}" data-anim-text="${formatCLP(totals.availableBalance, { suffix: true })}">
                       ${formatCLP(totals.availableBalance, { suffix: true })}
                     </div>
                   </div>
@@ -2221,19 +2273,19 @@
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button type="button" data-action="open-start-balance-modal" class="text-left rounded-2xl bg-paper-100/90 hover:bg-paper-200/70 dark:bg-obsidian-800/80 dark:hover:bg-obsidian-800 px-3 py-2.5 border border-paper-300/50 dark:border-slate-800 transition">
                     <div class="text-[10px] font-semibold uppercase tracking-wide text-paper-500 dark:text-slate-400 truncate">Inicio mes</div>
-                    <div class="mt-0.5 text-sm font-extrabold tabular-nums text-paper-900 dark:text-slate-100 truncate">${formatCLP(totals.startingBalance)}</div>
+                    <div class="mt-0.5 text-xs sm:text-[13px] font-extrabold tabular-nums tracking-tight text-paper-900 dark:text-slate-100" data-anim-num="${totals.startingBalance}" data-anim-text="${formatCLP(totals.startingBalance)}">${formatCLP(totals.startingBalance)}</div>
                   </button>
                   <div class="rounded-2xl bg-emerald-600/10 dark:bg-emerald-500/10 px-3 py-2.5 border border-emerald-600/15 dark:border-emerald-500/20">
                     <div class="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 truncate">Ingresos</div>
-                    <div class="mt-0.5 text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300 truncate">+${formatCLP(totals.income)}</div>
+                    <div class="mt-0.5 text-xs sm:text-[13px] font-extrabold tabular-nums tracking-tight text-emerald-700 dark:text-emerald-300" data-anim-num="${totals.income}" data-anim-text="+${formatCLP(totals.income)}">+${formatCLP(totals.income)}</div>
                   </div>
                   <div class="rounded-2xl bg-rose-600/10 dark:bg-rose-500/10 px-3 py-2.5 border border-rose-600/15 dark:border-rose-500/20">
                     <div class="text-[10px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400 truncate">Gastos</div>
-                    <div class="mt-0.5 text-sm font-extrabold tabular-nums text-rose-700 dark:text-rose-300 truncate">-${formatCLP(totals.expense)}</div>
+                    <div class="mt-0.5 text-xs sm:text-[13px] font-extrabold tabular-nums tracking-tight text-rose-700 dark:text-rose-300" data-anim-num="${-totals.expense}" data-anim-text="-${formatCLP(totals.expense)}">-${formatCLP(totals.expense)}</div>
                   </div>
                   <button type="button" data-action="goto-savings-summary" class="text-left rounded-2xl bg-blue-600/10 hover:bg-blue-600/15 dark:bg-blue-500/15 dark:hover:bg-blue-500/20 px-3 py-2.5 border border-blue-600/20 dark:border-blue-500/25 transition" title="Dinero apartado para tu bien (no es pérdida ni gasto)">
                     <div class="text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300 truncate">🛡️ Ahorro</div>
-                    <div class="mt-0.5 text-sm font-extrabold tabular-nums text-blue-800 dark:text-blue-200 truncate">+${formatCLP(totals.savings)}</div>
+                    <div class="mt-0.5 text-xs sm:text-[13px] font-extrabold tabular-nums tracking-tight text-blue-800 dark:text-blue-200" data-anim-num="${totals.savings}" data-anim-text="+${formatCLP(totals.savings)}">+${formatCLP(totals.savings)}</div>
                   </button>
                 </div>
 
@@ -2308,15 +2360,19 @@
               ${pace.budgetRef > 0 ? `
               <div class="mt-3 space-y-2">
                 <div class="flex items-center justify-between text-[11px] font-semibold">
+                  ${pace.isOverBudget ? `
+                  <span class="text-rose-600 dark:text-rose-400 font-bold" data-pace-exceeded="true">
+                    Presupuesto excedido (${pace.rawSpentPct}% usado · día ${pace.elapsedDays}/${pace.totalDays})
+                  </span>` : `
                   <span class="${pace.spentPct <= pace.timePct ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">
                     ${pace.spentPct <= pace.timePct
                       ? `Vas a buen ritmo (${pace.spentPct}% usado · día ${pace.elapsedDays}/${pace.totalDays})`
                       : `Ritmo algo acelerado (${pace.spentPct}% usado · día ${pace.elapsedDays}/${pace.totalDays})`}
-                  </span>
+                  </span>`}
                   <span class="text-paper-400 dark:text-slate-500">hoy ${pace.timePct}%</span>
                 </div>
                 <div class="relative h-2 rounded-full bg-paper-200 dark:bg-obsidian-800 overflow-visible">
-                  <div class="h-full rounded-full transition-all" style="width:${pace.spentPct}%; background:${accent.hex}"></div>
+                  <div class="h-full rounded-full transition-all" data-pace-bar data-pace-fill="${pace.spentPct}" style="width:${pace.spentPct}%; background:${accent.hex}"></div>
                   <div class="absolute top-[-3px] bottom-[-3px] w-0.5 bg-paper-900 dark:bg-white rounded" style="left:${Math.min(100, pace.timePct)}%" title="Hoy"></div>
                 </div>
               </div>
@@ -2433,7 +2489,7 @@
           : breakdown.map(item => {
               const pct = total > 0 ? ((item.total / total) * 100).toFixed(1) : '0.0';
               return `
-                <button type="button" data-filter-cat="${item.cat.id}" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-paper-200/50 dark:hover:bg-obsidian-800/80 transition text-left">
+                <button type="button" data-filter-cat="${item.cat.id}" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-paper-200/50 dark:hover:bg-obsidian-800/80 transition text-left ${ui.focusedSummaryCatId && ui.focusedSummaryCatId !== item.cat.id ? 'opacity-35 saturate-50' : ''}">
                   <div class="flex items-center gap-3 min-w-0 flex-1">
                     <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background-color: ${item.cat.color}1c;">
                       ${esc(item.cat.icon)}
@@ -2517,7 +2573,7 @@
                 <div class="mt-2 text-3xl font-extrabold tracking-tight tabular-nums ${typeAmountClass}">
                   ${ui.summaryType === 'expense' ? formatCLP(-total, { suffix: true }) : formatCLP(total, { withSign: true, suffix: true })}
                 </div>
-                ${ui.summaryType === 'savings' ? `<div class="mt-1 text-xs font-semibold text-blue-700 dark:text-blue-300">Fondo de ahorro acumulado total: ${formatCLP(getTotalSavingsPool())}</div>` : ''}
+                ${ui.summaryType === 'savings' ? `<div class="mt-1 text-xs font-semibold text-blue-700 dark:text-blue-300" data-anim-num="${getTotalSavingsPool()}" data-anim-text="Fondo de ahorro acumulado total: ${formatCLP(getTotalSavingsPool())}">Fondo de ahorro acumulado total: ${formatCLP(getTotalSavingsPool())}</div>` : ''}
               </div>
               <div class="grid grid-cols-4 p-1 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 w-full sm:w-64">
                 ${['S', 'M', 'A', 'MAX'].map(r => `
@@ -2529,6 +2585,50 @@
             <div class="py-2">
               ${chartHtml}
             </div>
+
+            ${(() => {
+              if (!ui.focusedSummaryCatId) return '';
+              const cat = getCategoryById(ui.focusedSummaryCatId);
+              if (!cat) return '';
+              const catTx = txList.filter(t => t.categoryId === ui.focusedSummaryCatId)
+                .sort((a, b) => String(b.dateYMD || '').localeCompare(String(a.dateYMD || '')))
+                .slice(0, 8);
+              const catTotal = catTx.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+              const catPct = total > 0 ? ((catTotal / total) * 100).toFixed(1) : '0.0';
+              return `
+                <div class="cat-focus-panel open" data-cat-focus-panel>
+                  <div class="panel-inner rounded-2xl border ${ui.summaryType === 'expense' ? 'border-rose-500/25 bg-rose-500/5' : 'border-emerald-500/25 bg-emerald-500/5'} p-4">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0" style="background:${cat.color}1c">${esc(cat.icon)}</span>
+                        <div class="min-w-0">
+                          <div class="text-sm font-extrabold text-paper-900 dark:text-white truncate">${esc(cat.name)}</div>
+                          <div class="text-[11px] font-semibold text-paper-500 dark:text-slate-400">${catTx.length} movimiento${catTx.length === 1 ? '' : 's'} · ${catPct}% del total</div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-extrabold tabular-nums ${typeAmountClass}">${ui.summaryType === 'expense' ? formatCLP(-catTotal, { suffix: true }) : formatCLP(catTotal, { withSign: true, suffix: true })}</span>
+                        <button type="button" data-filter-cat="${cat.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-paper-200/80 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 hover:bg-paper-300 dark:hover:bg-obsidian-700 transition">Filtrar en Inicio →</button>
+                        <button type="button" data-summary-unfocus class="px-2 py-1 rounded-lg text-[11px] font-bold text-paper-400 hover:text-rose-500 transition" title="Quitar enfoque">✕</button>
+                      </div>
+                    </div>
+                    <div class="mt-3 space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                      ${catTx.map(t => {
+                        const d = String(t.dateYMD || '');
+                        const q = EXPENSE_QUALITIES[t.quality];
+                        return `
+                          <div class="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-xl bg-paper-50/80 dark:bg-obsidian-900/60">
+                            <span class="text-paper-500 dark:text-slate-400 tabular-nums shrink-0">${d.slice(8, 10)}/${d.slice(5, 7)}</span>
+                            <span class="flex-1 min-w-0 truncate text-paper-700 dark:text-slate-300">${esc(t.title || 'Movimiento')}${q ? ` <span class="text-[10px] font-bold ${q.badgeClass}">${q.icon} ${q.short}</span>` : ''}</span>
+                            <span class="font-bold tabular-nums ${t.type === 'expense' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'} shrink-0">${t.type === 'expense' ? '-' : '+'}${formatCLP(Math.abs(Number(t.amount) || 0))}</span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                </div>
+              `;
+            })()}
           </section>
 
           ${(() => {
@@ -2615,7 +2715,7 @@
                     </div>
                     <div class="mt-1 flex items-center justify-between gap-2 text-[11px]">
                       <span class="font-bold tabular-nums ${over ? 'text-rose-600 dark:text-rose-400' : 'text-paper-500 dark:text-slate-400'}">${pct}% consumido</span>
-                      <span class="font-bold tabular-nums ${over ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${over ? `Pasado por ${formatCLP(spent - limit)}` : `Quedan ${formatCLP(limit - spent)}`}</span>
+                      <span class="font-bold tabular-nums ${over ? 'text-rose-600 dark:text-rose-400 budget-over-pulse' : 'text-emerald-700 dark:text-emerald-400'}">${over ? `Pasado por ${formatCLP(spent - limit)}` : `Quedan ${formatCLP(limit - spent)}`}</span>
                     </div>
                   ` : `<div class="mt-0.5 text-[11px] text-paper-400 dark:text-slate-500">Sin límite mensual definido</div>`}
                 </div>
@@ -2627,8 +2727,9 @@
           `;
         }).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
 
+        const isBudgetExploded = effectiveBudget > 0 && totals.expense > effectiveBudget;
         return `
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 ${isBudgetExploded ? 'budget-exploded' : ''}">
             <!-- Esfera de Presupuesto -->
             <section class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between gap-4">
               <div class="flex items-center justify-between">
@@ -3134,6 +3235,18 @@
                   <button type="button" data-set-accent="${id}" class="flex items-center gap-2 px-3 py-2.5 rounded-2xl border text-xs font-bold transition ${db.settings.accent === id ? 'border-paper-900 dark:border-white bg-paper-200/70 dark:bg-obsidian-800' : 'border-paper-300/70 dark:border-slate-800 hover:bg-paper-200/40 dark:hover:bg-obsidian-800/60'}">
                     <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${a.hex}"></span>
                     <span class="truncate">${a.name}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-paper-200 dark:border-slate-800 space-y-2.5">
+              <div class="text-xs font-semibold text-paper-500 dark:text-slate-400">✨ Animaciones</div>
+              <div class="grid grid-cols-2 gap-2">
+                ${[['full', 'Completas', 'Splash, odómetros, cortinillas y oleaje'], ['subtle', 'Sutiles', 'Solo transiciones cortas y elegantes']].map(([lv, label, desc]) => `
+                  <button type="button" data-motion-level="${lv}" class="text-left px-3 py-2.5 rounded-2xl border transition ${ (db.settings.motionLevel || 'full') === lv ? 'border-paper-900 dark:border-white bg-paper-200/70 dark:bg-obsidian-800' : 'border-paper-300/70 dark:border-slate-800 hover:bg-paper-200/40 dark:hover:bg-obsidian-800/60'}">
+                    <div class="text-xs font-bold text-paper-900 dark:text-white">${label}</div>
+                    <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-0.5">${desc}</div>
                   </button>
                 `).join('')}
               </div>
@@ -3867,19 +3980,19 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
             <div class="rounded-2xl bg-emerald-600/10 px-3 py-2">
               <div class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Ingresos</div>
-              <div class="text-sm font-extrabold tabular-nums text-emerald-800 dark:text-emerald-300">+${formatCLP(sumInc)}</div>
+              <div class="text-sm font-extrabold tabular-nums text-emerald-800 dark:text-emerald-300" data-imp-kpi>${formatCLP(sumInc)}</div>
             </div>
             <div class="rounded-2xl bg-rose-600/10 px-3 py-2">
               <div class="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-400">Gastos</div>
-              <div class="text-sm font-extrabold tabular-nums text-rose-800 dark:text-rose-300">-${formatCLP(sumExp)}</div>
+              <div class="text-sm font-extrabold tabular-nums text-rose-800 dark:text-rose-300" data-imp-kpi>-${formatCLP(sumExp)}</div>
             </div>
             <div class="rounded-2xl bg-blue-600/10 px-3 py-2">
               <div class="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">🛡️ Ahorro</div>
-              <div class="text-sm font-extrabold tabular-nums text-blue-800 dark:text-blue-200">+${formatCLP(sumSav)}</div>
+              <div class="text-sm font-extrabold tabular-nums text-blue-800 dark:text-blue-200" data-imp-kpi>+${formatCLP(sumSav)}</div>
             </div>
             <div class="rounded-2xl bg-amber-500/15 px-3 py-2">
               <div class="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">⚠️ Innecesarios</div>
-              <div class="text-sm font-extrabold tabular-nums text-amber-900 dark:text-amber-200">${formatCLP(sumUnnec)}</div>
+              <div class="text-sm font-extrabold tabular-nums text-amber-900 dark:text-amber-200" data-imp-kpi>${formatCLP(sumUnnec)}</div>
             </div>
           </div>
 
@@ -3925,12 +4038,29 @@
           restore();
           requestAnimationFrame(restore);
         }
+        // M6 · Entrada animada solo en la primera apertura del review (no en preserveScroll)
+        if (draft.step === 'review' && !opts.preserveScroll && window.ARDEVA_MOTION && window.ARDEVA_MOTION.animateImportReview) {
+          window.ARDEVA_MOTION.animateImportReview();
+        }
       }
 
       // IMP-1 · Muestra el badge "✓ Revisado" sin re-renderizar la fila
       function markImpRowReviewed(rowId) {
         const badge = document.querySelector(`[data-imp-reviewed-badge="${rowId}"]`);
         if (badge) badge.classList.remove('hidden');
+        impFlashRow(rowId);
+      }
+
+      // M6 · Destello esmeralda de confirmación en una fila de cartola
+      function impFlashRow(rowId) {
+        const badge = document.querySelector(`[data-imp-reviewed-badge="${rowId}"]`);
+        const row = badge ? badge.closest('div.rounded-2xl, div.rounded-xl, [class*="border"]') : null;
+        if (row) {
+          row.classList.remove('imp-flash-emerald');
+          void row.offsetWidth;
+          row.classList.add('imp-flash-emerald');
+          setTimeout(() => row.classList.remove('imp-flash-emerald'), 400);
+        }
       }
 
       // IMP-2 · HTML del botón "⚡ Aplicar a N similar(es)" para una fila
@@ -5708,7 +5838,11 @@
             copyCartolaGeminiPrompt();
             break;
           case 'analyze-cartola':
-            analyzeCartolaDraft();
+            if (window.ARDEVA_MOTION && window.ARDEVA_MOTION.impScan) {
+              window.ARDEVA_MOTION.impScan(() => analyzeCartolaDraft());
+            } else {
+              analyzeCartolaDraft();
+            }
             break;
           case 'imp-back-to-input':
             if (ui.importDraft) {
@@ -5745,8 +5879,13 @@
         const ds = el.dataset;
 
         if (ds.tab) {
-          ui.activeTab = ds.tab;
-          renderApp();
+          const nextTab = ds.tab;
+          const doSwap = () => { ui.activeTab = nextTab; renderApp(); };
+          if (window.ARDEVA_MOTION && typeof window.ARDEVA_MOTION.transitionToTab === 'function' && ui.activeTab !== nextTab) {
+            window.ARDEVA_MOTION.transitionToTab(nextTab, doSwap);
+          } else {
+            doSwap();
+          }
           return;
         }
         if (ds.editTx) { openTxModal(ds.editTx); return; }
@@ -5807,7 +5946,14 @@
         }
         if (ds.summaryType) { ui.summaryType = ds.summaryType; renderApp(); return; }
         if (ds.summaryRange) { ui.summaryRange = ds.summaryRange; renderApp(); return; }
-        if (ds.summaryChart) { ui.summaryChart = ds.summaryChart; renderApp(); return; }
+        if (ds.summaryChart) {
+          const nextChart = ds.summaryChart;
+          const doSwap = () => { ui.summaryChart = nextChart; ui.focusedSummaryCatId = null; renderApp(); };
+          if (window.ARDEVA_CHARTS && typeof window.ARDEVA_CHARTS.transitionChart === 'function' && ui.summaryChart !== nextChart) {
+            window.ARDEVA_CHARTS.transitionChart(nextChart, doSwap);
+          } else { doSwap(); }
+          return;
+        }
         if (ds.setAccent) {
           if (ACCENTS[ds.setAccent]) {
             db.settings.accent = ds.setAccent;
@@ -5901,6 +6047,7 @@
           if (draft && src) {
             const key = normalizeMerchantKey(src.title);
             let applied = 0;
+            const appliedIds = [];
             if (key) {
               draft.rows.forEach(r => {
                 if (normalizeMerchantKey(r.title) === key) {
@@ -5909,10 +6056,12 @@
                   r.quality = src.quality;
                   r.reviewed = true;
                   applied++;
+                  appliedIds.push(r.id);
                 }
               });
             }
             renderImportCartolaModal({ preserveScroll: true });
+            appliedIds.forEach(id => impFlashRow(id));
             showToast(`Clasificación aplicada a ${applied} filas similares.`);
           }
           return;
@@ -5941,18 +6090,22 @@
           return;
         }
         if (ds.donutSlice) {
-          const labelEl = document.getElementById('donut-center-label');
-          const valueEl = document.getElementById('donut-center-value');
-          const pctEl = document.getElementById('donut-center-pct');
-          if (labelEl) labelEl.textContent = ds.donutLabel || 'Categoría';
-          if (valueEl) valueEl.textContent = ds.donutAmount || '';
-          if (pctEl) pctEl.textContent = ds.donutPct || '';
+          ui.focusedSummaryCatId = (ui.focusedSummaryCatId === ds.donutSlice) ? null : ds.donutSlice;
+          renderApp();
+          return;
+        }
+        if (ds.summaryUnfocus) { ui.focusedSummaryCatId = null; renderApp(); return; }
+        if (ds.motionLevel) {
+          db.settings.motionLevel = ds.motionLevel === 'subtle' ? 'subtle' : 'full';
+          document.body.classList.toggle('reduced-motion', db.settings.motionLevel === 'subtle');
+          saveDB();
+          renderApp();
           return;
         }
       }
 
       document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-imp-apply-similar]');
+        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level]');
         if (!el) return;
         const action = el.dataset.action;
         if (action) {
@@ -6261,7 +6414,6 @@
 
           // --- Límite mensual de una categoría ---
           case 'cat-limit-form':
-          case 'new-cat-form':
           case 'new-category-form': {
             if (form.id === 'cat-limit-form') {
               const cat = db.categories.find(c => c.id === form.dataset.catId);
@@ -6848,5 +7000,7 @@
   </script>
   <script src="./js/custom-select.js" defer></script>
   <script src="./js/version.js" defer></script>
+  <script src="./js/motion.js" defer></script>
+  <script src="./js/charts-motion.js" defer></script>
 </body>
 </html>
