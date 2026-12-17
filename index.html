@@ -297,7 +297,7 @@
       const CATEGORY_ICONS = [
         '🛒', '🍔', '☕', '🚇', '🚌', '⛽', '💡', '🏠', '💳', '🩺',
         '💊', '🛍️', '🎮', '🐶', '📱', '📚', '💵', '💸', '🪙', '🐷',
-        '🛡️', '🎯', '🎁', '📦'
+        '🛡️', '🎯', '🎁', '📦', '🎬', '🍻', '🍷', '🎧', '📺', '🤝', '🏋️', '🐾', '✈️'
       ];
 
       // Niveles de calidad de gasto para identificar fugas ("innecesarios") vs esenciales e inversión
@@ -483,6 +483,12 @@
           { id: 'cat_salud', name: 'Salud y Farmacia', icon: '🩺', color: '#10b981', type: 'expense', budgetLimit: 20000 },
           { id: 'cat_deuda', name: 'Pago Tarjetas / Deudas', icon: '💳', color: '#e11d48', type: 'expense', budgetLimit: 60000 },
           { id: 'cat_otros', name: 'Otros gastos', icon: '📦', color: '#64748b', type: 'expense', budgetLimit: 0 },
+          { id: 'cat_cine', name: 'Cine y Eventos', icon: '🎬', color: '#9333ea', type: 'expense', budgetLimit: 0 },
+          { id: 'cat_gaming', name: 'Gaming / Steam', icon: '🎮', color: '#4f46e5', type: 'expense', budgetLimit: 0 },
+          { id: 'cat_regalos', name: 'Regalos', icon: '🎁', color: '#ec4899', type: 'expense', budgetLimit: 0 },
+          { id: 'cat_alcohol', name: 'Alcohol y Carrete', icon: '🍻', color: '#b45309', type: 'expense', budgetLimit: 0 },
+          { id: 'cat_subs', name: 'Suscripciones', icon: '📺', color: '#0284c7', type: 'expense', budgetLimit: 0 },
+          { id: 'cat_prestamo', name: 'Préstamos', icon: '🤝', color: '#0d9488', type: 'expense', budgetLimit: 0 },
           { id: 'cat_sueldo', name: 'Sueldo / Trabajo', icon: '💵', color: '#059669', type: 'income', budgetLimit: 0 },
           { id: 'cat_extra', name: 'Ingresos extra', icon: '💸', color: '#0d9488', type: 'income', budgetLimit: 0 },
           { id: 'cat_devolucion', name: 'Devolución / Reembolso', icon: '🔁', color: '#2563eb', type: 'income', budgetLimit: 0 },
@@ -574,6 +580,25 @@
         };
       }
 
+      // F4-1 · Siembra no-destructiva de categorías nuevas para DBs ya guardadas.
+      // Se ejecuta una sola vez (marca en settings.seededExtraCatsV4): si el usuario
+      // luego borra o renombra una de estas categorías, no vuelve a aparecer.
+      const EXTRA_SEEDED_CAT_IDS_V4 = ['cat_cine', 'cat_gaming', 'cat_regalos', 'cat_alcohol', 'cat_subs', 'cat_prestamo'];
+      function ensureMissingDefaultCategories(target = db) {
+        if (!target || !target.settings || target.settings.seededExtraCatsV4) return 0;
+        if (!Array.isArray(target.categories)) target.categories = [];
+        const have = new Set(target.categories.map(c => c.id));
+        const defs = createDefaultCategories();
+        let added = 0;
+        for (const id of EXTRA_SEEDED_CAT_IDS_V4) {
+          if (have.has(id)) continue;
+          const def = defs.find(d => d.id === id);
+          if (def) { target.categories.push({ ...def }); added++; }
+        }
+        target.settings.seededExtraCatsV4 = true;
+        return added;
+      }
+
       function normalizeDB(raw) {
         const base = createInitialDB(true, 0);
         const merged = {
@@ -597,8 +622,13 @@
             : {},
           recurring: Array.isArray(raw?.recurring) ? raw.recurring : [],
           creditPlans: Array.isArray(raw?.creditPlans) ? raw.creditPlans : [],
-          receivables: Array.isArray(raw?.receivables) ? raw.receivables : [],
+          receivables: (Array.isArray(raw?.receivables) ? raw.receivables : []).map(r => ({
+            ...r,
+            direction: r && r.direction === 'borrowed' ? 'borrowed' : 'lent',
+            sourceTxId: r && r.sourceTxId ? r.sourceTxId : null,
+          })),
         };
+        ensureMissingDefaultCategories(merged);
         if (!ACCENTS[merged.settings.accent]) merged.settings.accent = 'emerald';
         if (merged.settings.theme !== 'dark') merged.settings.theme = 'light';
         return merged;
@@ -908,6 +938,30 @@
         }
       }
 
+      // F4-2 · Resumen de préstamos bidireccionales (presté / me prestaron)
+      function getLoansSummary() {
+        const items = (db.receivables || []).filter(r => r && !r.settled);
+        const pend = r => Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0));
+        const lentItems = items.filter(r => (r.direction || 'lent') === 'lent');
+        const borrowedItems = items.filter(r => r.direction === 'borrowed');
+        const totalToCollect = lentItems.reduce((s, r) => s + pend(r), 0);
+        const totalToRepay = borrowedItems.reduce((s, r) => s + pend(r), 0);
+        const byPerson = {};
+        items.forEach(r => {
+          const key = String(r.person || '').trim().toLowerCase();
+          if (!key) return;
+          if (!byPerson[key]) byPerson[key] = { name: r.person, net: 0 };
+          byPerson[key].net += (r.direction === 'borrowed' ? -1 : 1) * pend(r);
+        });
+        return {
+          lentItems,
+          borrowedItems,
+          totalToCollect,
+          totalToRepay,
+          byPerson: Object.values(byPerson).filter(p => p.net !== 0),
+        };
+      }
+
       // -----------------------------------------------------------------------
       // 4B. MOTOR INTELIGENTE DE IMPORTACIÓN DE CARTOLAS BANCARIAS (CHILE)
       // -----------------------------------------------------------------------
@@ -1074,6 +1128,71 @@
           };
         }
 
+        // 3C. Gaming / Steam (F4-1)
+        if (/\b(steam|steampowered|valve|playstation|psn|xbox|nintendo|epic\s*games|riot\s*games|valorant|battle\.?net|blizzard|discord\s*nitro|eneba|g2a|twitch)\b/i.test(lower)) {
+          return {
+            type: 'expense',
+            amount: absAmt,
+            categoryId: 'cat_gaming',
+            quality: 'unnecessary',
+            isCashWithdrawal: false,
+            purpose: '',
+            reasonHint: 'Gaming / Steam detectado',
+          };
+        }
+
+        // 3D. Cine y Eventos (F4-1)
+        if (/\b(cinemark|cineplanet|cinepolis|hoyts|cine\s|entrada\s+cine|puntoticket|ticketmaster|passline|concierto|teatro)\b/i.test(lower)) {
+          return {
+            type: 'expense',
+            amount: absAmt,
+            categoryId: 'cat_cine',
+            quality: 'unnecessary',
+            isCashWithdrawal: false,
+            purpose: '',
+            reasonHint: 'Cine / evento detectado',
+          };
+        }
+
+        // 3E. Alcohol y Carrete (F4-1)
+        if (/\b(botilleria|liquidos|la\s*barra|cerveceria|cerveza|vino|pisco|ron|whisky|bar\s|pub\s|discoteque|carrete|booze)\b/i.test(lower)) {
+          return {
+            type: 'expense',
+            amount: absAmt,
+            categoryId: 'cat_alcohol',
+            quality: 'unnecessary',
+            isCashWithdrawal: false,
+            purpose: '',
+            reasonHint: 'Alcohol / carrete detectado',
+          };
+        }
+
+        // 3F. Regalos (F4-1)
+        if (/\b(regalo|regalos|cumpleanos|cumpleaños|floreria|flores|obsequio|aniversario)\b/i.test(lower)) {
+          return {
+            type: 'expense',
+            amount: absAmt,
+            categoryId: 'cat_regalos',
+            quality: 'essential',
+            isCashWithdrawal: false,
+            purpose: '',
+            reasonHint: 'Regalo detectado',
+          };
+        }
+
+        // 3G. Suscripciones (F4-1)
+        if (/\b(netflix|spotify|disney|hbo|max\.com|prime\s*video|amazon\s*prime|youtube\s*premium|apple\.com\/bill|icloud|google\s*one|chatgpt|openai|crunchyroll|paramount)\b/i.test(lower)) {
+          return {
+            type: 'expense',
+            amount: absAmt,
+            categoryId: 'cat_subs',
+            quality: 'unnecessary',
+            isCashWithdrawal: false,
+            purpose: '',
+            reasonHint: 'Suscripción detectada',
+          };
+        }
+
         // 4. Reglas por rubro chileno
         if (/\b(bip|metro|red\s*movilidad|transantiago|pasaje|uber|didi|cabify|copec|shell|petrobras|aramco|bencina|peaje|tag|bus|tur\s*bus|pullman)\b/i.test(lower)) {
           const isAppRide = /\b(uber|didi|cabify)\b/i.test(lower);
@@ -1100,7 +1219,7 @@
           };
         }
 
-        if (/\b(starbucks|cafe|coffee|pedidosya|pedidos\s*ya|uber\s*eats|rappi|mcdonald|burger|kfc|wendy|papa\s*johns|dominos|melt|bar|pub|botilleria|restaurante|cine|cinemark|hoyts|betano|coolbet|rojabet|casino|spotify|netflix|steam|playstation|xbox|dulce|helado)\b/i.test(lower)) {
+        if (/\b(starbucks|cafe|coffee|pedidosya|pedidos\s*ya|uber\s*eats|rappi|mcdonald|burger|kfc|wendy|papa\s*johns|dominos|melt|restaurante|betano|coolbet|rojabet|casino|dulce|helado)\b/i.test(lower)) {
           return {
             type: 'expense',
             amount: absAmt,
@@ -1204,6 +1323,32 @@
       function parseQuickEntryText(raw) {
         const text = String(raw || '').trim();
         if (!text) return null;
+
+        // F4-3 · Préstamos rápidos ("preste 15k a juan", "me presto 20k mama")
+        const isBorrowedQuick = /\b(me\s+presto|me\s+prestó|me\s+prestaron|pedi\s+prestado|pedí\s+prestado)\b/i.test(text);
+        const isLentQuick = !isBorrowedQuick && /\b(preste|presté|prestar|le\s+preste|le\s+presté)\b/i.test(text);
+        if (isBorrowedQuick || isLentQuick) {
+          const loanKw = /\b(me\s+presto|me\s+prestó|me\s+prestaron|pedi\s+prestado|pedí\s+prestado|preste|presté|prestar|le\s+preste|le\s+presté)\b/gi;
+          const cleaned = text.replace(loanKw, ' ').replace(/\s+/g, ' ').trim();
+          const tokM = cleaned.match(/[+-]?\$?\d[\d.,]*k?/i);
+          const amtNum = tokM ? parseQuickAmountToken(tokM[0]) : NaN;
+          if (Number.isFinite(amtNum) && amtNum > 0) {
+            const rest = cleaned.replace(tokM[0], ' ').replace(/\s+/g, ' ').trim().replace(/^(a|de|para)\s+/i, '').trim();
+            const person = rest || 'Contacto';
+            return {
+              type: 'expense',
+              amount: Math.round(amtNum),
+              title: isBorrowedQuick ? `Préstamo de ${person}` : `Préstamo a ${person}`,
+              categoryId: '',
+              quality: '',
+              accountId: '',
+              rawText: text,
+              isLoanQuick: true,
+              loanDirection: isBorrowedQuick ? 'borrowed' : 'lent',
+              person,
+            };
+          }
+        }
 
         const wantsSavings = /\bahorro\b/i.test(text);
         const wantsIncome = !wantsSavings && (
@@ -2382,6 +2527,14 @@
             </div>
           </section>
 
+          ${(() => {
+            const ls = getLoansSummary();
+            if (ls.totalToCollect <= 0 && ls.totalToRepay <= 0) return '';
+            const parts = [];
+            if (ls.totalToCollect > 0) parts.push(`🤝 Te deben: ${formatCLP(ls.totalToCollect)}`);
+            if (ls.totalToRepay > 0) parts.push(`Debes a personas: ${formatCLP(ls.totalToRepay)}`);
+            return `<button type="button" data-tab="cuentas" class="w-full rounded-2xl bg-teal-600/10 border border-teal-600/20 px-3.5 py-2.5 text-[11px] font-bold text-teal-700 dark:text-teal-400 flex items-center justify-center gap-2 hover:bg-teal-600/15 transition">${parts.join(' · ')} →</button>`;
+          })()}
           ${qualityCardHtml}
 
           <section class="space-y-3">
@@ -2699,29 +2852,41 @@
               </div>
             `).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
 
-        // F3-4 · Dinero por cobrar (préstamos y reembolsos pendientes)
-        const receivableItems = (db.receivables || []).filter(r => r && !r.settled);
-        const receivablePendingTotal = receivableItems.reduce((s, r) => s + Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0)), 0);
-        const receivableRows = receivableItems.length === 0
-          ? `<div class="p-6 text-center text-xs text-paper-500 dark:text-slate-400">No tienes cobros pendientes. Registra un préstamo o reembolso que te deben.</div>`
-          : receivableItems.map(rec => {
-              const remaining = Math.max(0, (Number(rec.amount) || 0) - (Number(rec.paidAmount) || 0));
-              return `
+        // F4-2 · Préstamos entre personas (bidireccional)
+        const loans = getLoansSummary();
+        const settledLoans = (db.receivables || []).filter(r => r && r.settled);
+        const loanPend = r => Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0));
+        const loanRow = (rec, isLent) => {
+          const remaining = loanPend(rec);
+          const actionLabel = isLent ? 'Me pagaron' : 'Devolví';
+          const actionCls = isLent ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-600 hover:bg-amber-700';
+          return `
               <div class="px-4 py-3.5 flex items-center justify-between gap-3">
-                <button type="button" data-edit-rec-item="${rec.id}" class="flex items-center gap-3 min-w-0 flex-1 text-left">
-                  <div class="w-11 h-11 rounded-2xl bg-sky-600/10 flex items-center justify-center text-lg shrink-0">🤝</div>
+                <button type="button" data-edit-loan="${rec.id}" class="flex items-center gap-3 min-w-0 flex-1 text-left">
+                  <div class="w-11 h-11 rounded-2xl ${isLent ? 'bg-emerald-600/10' : 'bg-amber-600/10'} flex items-center justify-center text-lg shrink-0">${isLent ? '📤' : '📥'}</div>
                   <div class="min-w-0">
-                    <div class="text-sm font-semibold text-paper-900 dark:text-white truncate">${esc(rec.person || 'Persona')} · ${esc(rec.title || 'Cobro')}</div>
-                    <div class="text-xs text-sky-700 dark:text-sky-400 font-bold tabular-nums">Por cobrar: ${formatCLP(remaining)}${rec.dateYMD ? ` · ${esc(formatFriendlyDay(rec.dateYMD))}` : ''}</div>
+                    <div class="text-sm font-semibold text-paper-900 dark:text-white truncate">${esc(rec.person || 'Persona')} · ${esc(rec.title || (isLent ? 'Préstamo' : 'Deuda con'))}</div>
+                    <div class="text-xs ${isLent ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'} font-bold tabular-nums">Pendiente: ${formatCLP(remaining)}${rec.dateYMD ? ` · ${esc(formatFriendlyDay(rec.dateYMD))}` : ''}</div>
                   </div>
                 </button>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" data-edit-rec-item="${rec.id}" class="p-1.5 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-400 hover:text-paper-700 dark:hover:text-slate-200 text-xs transition" title="Editar">✎</button>
-                  <button type="button" data-collect-rec="${rec.id}" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">Me pagaron</button>
+                  ${isLent ? `<button type="button" data-remind-loan="${rec.id}" class="p-1.5 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-400 hover:text-paper-700 dark:hover:text-slate-200 text-xs transition" title="Copiar recordatorio">📋</button>` : ''}
+                  <button type="button" data-edit-loan="${rec.id}" class="p-1.5 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-400 hover:text-paper-700 dark:hover:text-slate-200 text-xs transition" title="Editar">✎</button>
+                  <button type="button" data-settle-loan="${rec.id}" class="px-3.5 py-2 rounded-xl ${actionCls} text-white text-xs font-bold transition">${actionLabel}</button>
                 </div>
               </div>
             `;
-            }).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
+        };
+        const loanRowsHtml = (items, isLent) => items.length === 0
+          ? `<div class="p-5 text-center text-xs text-paper-500 dark:text-slate-400">${isLent ? 'Nadie te debe plata.' : 'No le debes a nadie.'}</div>`
+          : items.map(rec => loanRow(rec, isLent)).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
+        const personPills = loans.byPerson.length === 0 ? '' : `
+          <div class="flex flex-wrap gap-1.5">
+            ${loans.byPerson.map(p => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${p.net > 0 ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400' : 'bg-amber-600/10 text-amber-700 dark:text-amber-400'}">
+                👤 ${esc(p.name)}: ${p.net > 0 ? `te debe ${formatCLP(p.net)}` : `le debes ${formatCLP(-p.net)}`}
+              </span>`).join('')}
+          </div>`;
 
         return `
           <section class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm space-y-4">
@@ -2855,15 +3020,37 @@
             </div>
           </section>
 
-          <!-- F3-4 · POR COBRAR (TE DEBEN) -->
+          <!-- F4-2 · PRÉSTAMOS ENTRE PERSONAS (BIDIRECCIONAL) -->
           <section class="space-y-3">
-            <div class="flex items-center justify-between px-1">
-              <h2 class="text-sm font-bold text-paper-700 dark:text-slate-200">Por Cobrar · Te deben (${receivablePendingTotal > 0 ? formatCLP(receivablePendingTotal) : '0'})</h2>
-              <button type="button" data-action="open-receivable-modal" class="px-3 py-1.5 rounded-xl bg-sky-600/10 text-sky-700 dark:text-sky-400 text-xs font-bold transition">+ Registrar cobro</button>
+            <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+              <div class="flex items-center gap-3 flex-wrap">
+                <h2 class="text-sm font-bold text-paper-700 dark:text-slate-200">🤝 Préstamos entre personas</h2>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">Me deben: ${loans.totalToCollect > 0 ? `+${formatCLP(loans.totalToCollect)}` : '$0'}</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-600/10 text-amber-700 dark:text-amber-400 text-[11px] font-bold">Debo devolver: ${loans.totalToRepay > 0 ? `-${formatCLP(loans.totalToRepay)}` : '$0'}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-action="open-loan-lent" class="px-3 py-1.5 rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold transition">+ Presté</button>
+                <button type="button" data-action="open-loan-borrowed" class="px-3 py-1.5 rounded-xl bg-amber-600/10 text-amber-700 dark:text-amber-400 text-xs font-bold transition">+ Me prestaron</button>
+              </div>
             </div>
-            <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 overflow-hidden shadow-sm">
-              ${receivableRows}
+            ${personPills}
+            <div class="grid sm:grid-cols-2 gap-3">
+              <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 overflow-hidden shadow-sm">
+                <div class="px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 border-b border-paper-200 dark:border-slate-800">📤 Me deben (Presté · ${loans.lentItems.length})</div>
+                ${loanRowsHtml(loans.lentItems, true)}
+              </div>
+              <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 overflow-hidden shadow-sm">
+                <div class="px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 border-b border-paper-200 dark:border-slate-800">📥 Debo devolver (Me prestaron · ${loans.borrowedItems.length})</div>
+                ${loanRowsHtml(loans.borrowedItems, false)}
+              </div>
             </div>
+            ${settledLoans.length > 0 ? `
+            <details class="rounded-2xl bg-paper-50/60 dark:bg-obsidian-900/60 border border-paper-200 dark:border-slate-800 px-4 py-2.5">
+              <summary class="text-xs font-bold text-paper-500 dark:text-slate-400 cursor-pointer select-none">Ver historial saldado (${settledLoans.length})</summary>
+              <div class="pt-2 space-y-1">
+                ${settledLoans.map(r => `<div class="text-[11px] text-paper-500 dark:text-slate-400 flex justify-between"><span>${esc(r.person || 'Persona')} · ${esc(r.title || 'Préstamo')}</span><span class="tabular-nums">${formatCLP(Number(r.amount) || 0)}</span></div>`).join('')}
+              </div>
+            </details>` : ''}
           </section>
         `;
       }
@@ -4090,30 +4277,47 @@
         `);
       }
 
-      // MODAL: Registrar / editar dinero por cobrar (F3-4)
-      function openReceivableModal(recItemId = null) {
+      // MODAL: Crear / editar préstamo bidireccional (F4-2)
+      function openReceivableModal(recItemId = null, defaultDirection = 'lent') {
         const accent = getAccent();
         const existing = recItemId ? (db.receivables || []).find(r => r.id === recItemId) : null;
         const liquidAccounts = db.accounts.filter(isLiquidAccount);
+        const dir = existing ? (existing.direction || 'lent') : (defaultDirection === 'borrowed' ? 'borrowed' : 'lent');
+        const prefill = (!existing && ui.loanPrefill) ? ui.loanPrefill : null;
+        ui.loanPrefill = null;
+        const dirTabs = existing ? '' : `
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border cursor-pointer transition ${dir === 'lent' ? 'border-emerald-500 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400' : 'border-paper-300/70 dark:border-slate-700 text-paper-500 dark:text-slate-400'}">
+                <input type="radio" name="rc-dir" value="lent" ${dir === 'lent' ? 'checked' : ''} class="hidden" />
+                <span class="text-xs font-bold">📤 Presté dinero</span>
+              </label>
+              <label class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border cursor-pointer transition ${dir === 'borrowed' ? 'border-amber-500 bg-amber-600/10 text-amber-700 dark:text-amber-400' : 'border-paper-300/70 dark:border-slate-700 text-paper-500 dark:text-slate-400'}">
+                <input type="radio" name="rc-dir" value="borrowed" ${dir === 'borrowed' ? 'checked' : ''} class="hidden" />
+                <span class="text-xs font-bold">📥 Me prestaron</span>
+              </label>
+            </div>`;
+        const isBorrowedUI = dir === 'borrowed';
         openModal(`
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">${existing ? 'Editar cobro pendiente' : 'Registrar dinero por cobrar'}</h3>
+            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">${existing ? 'Editar préstamo' : 'Registrar préstamo'}</h3>
             <button type="button" data-action="close-modal" class="p-2 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-500">✕</button>
           </div>
-          <form id="receivable-form" data-rec-id="${existing ? existing.id : ''}" class="space-y-4">
+          <form id="receivable-form" data-rec-id="${existing ? existing.id : ''}" data-dir="${dir}" class="space-y-4">
+            ${dirTabs}
+            ${existing ? `<div class="text-[11px] font-bold ${isBorrowedUI ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">${isBorrowedUI ? '📥 Debo devolver (me prestaron)' : '📤 Me deben (presté)'}</div>` : ''}
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-person">Persona (ej. Juan / Trabajo)</label>
-                <input id="rc-person" type="text" required maxlength="40" value="${esc(existing ? existing.person : '')}" placeholder="¿Quién te debe?" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
+                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-person">Persona (ej. Juan / Mamá)</label>
+                <input id="rc-person" type="text" required maxlength="40" value="${esc(existing ? existing.person : (prefill?.person || ''))}" placeholder="¿Con quién?" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-amount">Monto total (CLP)</label>
-                <input id="rc-amount" type="number" min="1" step="1000" required value="${existing ? Number(existing.amount) || '' : ''}" placeholder="Ej. 25000" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-amount">Monto (CLP)</label>
+                <input id="rc-amount" type="number" min="1" step="1000" required value="${existing ? Number(existing.amount) || '' : (prefill?.amount || '')}" placeholder="Ej. 25000" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
               </div>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-title">Concepto (ej. Almuerzo compartido)</label>
-              <input id="rc-title" type="text" maxlength="60" value="${esc(existing ? existing.title : '')}" placeholder="¿Por qué te deben?" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-title">Concepto (ej. Almuerzo, urgencia)</label>
+              <input id="rc-title" type="text" maxlength="60" value="${esc(existing ? existing.title : (prefill?.title || ''))}" placeholder="¿Por qué?" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
@@ -4128,17 +4332,17 @@
             ${!existing ? `
             <div class="space-y-2">
               <label class="flex items-center gap-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/70 dark:border-slate-700 px-3.5 py-3 cursor-pointer">
-                <input id="rc-discount-now" type="checkbox" class="w-4 h-4 accent-sky-600" />
-                <span class="text-xs font-semibold text-paper-700 dark:text-slate-200">Descontar ahora de mi cuenta (fue un préstamo recién salido)</span>
+                <input id="rc-discount-now" type="checkbox" checked class="w-4 h-4 accent-emerald-600" />
+                <span id="rc-cash-label" class="text-xs font-semibold text-paper-700 dark:text-slate-200">${isBorrowedUI ? 'Sumar ahora a mi cuenta líquida (me depositaron)' : 'Descontar ahora de mi cuenta líquida (presté en efectivo/transferencia)'}</span>
               </label>
-              <div id="rc-discount-wrap" class="hidden">
-                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-discount-account">Cuenta desde la que salió</label>
+              <div id="rc-discount-wrap" class="${isBorrowedUI ? '' : 'hidden'}">
+                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-discount-account">Cuenta afectada</label>
                 <select id="rc-discount-account" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold">
                   ${liquidAccounts.map(a => `<option value="${a.id}">${esc(a.icon || '💳')} ${esc(a.name)}</option>`).join('')}
                 </select>
               </div>
-            </div>` : (existing && existing.disbursedFrom ? `
-            <div class="text-[11px] text-paper-500 dark:text-slate-400">💡 Este cobro ya descontó plata de tu cuenta al registrarlo.</div>` : '')}
+            </div>` : (existing && existing.sourceTxId ? `
+            <div class="text-[11px] text-paper-500 dark:text-slate-400">💡 Este préstamo ya movió plata en tu cuenta al registrarlo.</div>` : '')}
             <div class="flex justify-end gap-2 pt-1">
               <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
               <button type="submit" class="px-5 py-2.5 rounded-2xl ${accent.bg} ${accent.bgHover} ${accent.invertBtnText || 'text-white'} text-xs font-bold transition">Guardar</button>
@@ -4147,36 +4351,47 @@
         `);
         const chk = document.getElementById('rc-discount-now');
         const wrap = document.getElementById('rc-discount-wrap');
+        const label = document.getElementById('rc-cash-label');
+        const accLabel = document.querySelector('label[for="rc-discount-account"]');
         if (chk && wrap) chk.addEventListener('change', () => wrap.classList.toggle('hidden', !chk.checked));
+        // Al cambiar la pestaña de dirección, actualizar textos (visibilidad sigue al checkbox)
+        document.querySelectorAll('input[name="rc-dir"]').forEach(radio => {
+          radio.addEventListener('change', () => {
+            const v = radio.value === 'borrowed';
+            if (label) label.textContent = v ? 'Sumar ahora a mi cuenta líquida (me depositaron)' : 'Descontar ahora de mi cuenta líquida (presté en efectivo/transferencia)';
+            if (chk && wrap) wrap.classList.toggle('hidden', !chk.checked);
+          });
+        });
       }
 
-      // MODAL: Cobrar total o parcialmente un dinero por cobrar (F3-4)
+      // MODAL: Cobrar / devolver total o parcialmente un préstamo (F4-2)
       function openCollectReceivableModal(recItemId) {
         const accent = getAccent();
         const rec = (db.receivables || []).find(r => r.id === recItemId);
         if (!rec || rec.settled) return;
+        const isBorrowed = rec.direction === 'borrowed';
         const remaining = Math.max(0, (Number(rec.amount) || 0) - (Number(rec.paidAmount) || 0));
         const liquidAccounts = db.accounts.filter(isLiquidAccount);
         if (liquidAccounts.length === 0) {
-          showToast('No tienes una cuenta líquida donde registrar el cobro.', 'error');
+          showToast('No tienes una cuenta líquida disponible.', 'error');
           return;
         }
         openModal(`
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">Me pagaron · ${esc(rec.person || 'Persona')}</h3>
+            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">${isBorrowed ? 'Devolví' : 'Me pagaron'} · ${esc(rec.person || 'Persona')}</h3>
             <button type="button" data-action="close-modal" class="p-2 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-500">✕</button>
           </div>
           <form id="collect-receivable-form" data-rec-id="${rec.id}" class="space-y-4">
-            <div class="rounded-2xl bg-sky-600/10 dark:bg-sky-500/10 border border-sky-600/20 dark:border-sky-500/25 px-3.5 py-2.5 text-xs font-semibold text-sky-800 dark:text-sky-300">
-              Pendiente por cobrar: <strong>${formatCLP(remaining)}</strong> de ${formatCLP(Number(rec.amount) || 0)} · ${esc(rec.title || 'Cobro')}
+            <div class="rounded-2xl ${isBorrowed ? 'bg-amber-600/10 dark:bg-amber-500/10 border-amber-600/20 dark:border-amber-500/25 text-amber-800 dark:text-amber-300' : 'bg-sky-600/10 dark:bg-sky-500/10 border-sky-600/20 dark:border-sky-500/25 text-sky-800 dark:text-sky-300'} border px-3.5 py-2.5 text-xs font-semibold">
+              Pendiente: <strong>${formatCLP(remaining)}</strong> de ${formatCLP(Number(rec.amount) || 0)} · ${esc(rec.title || 'Préstamo')}
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cl-collect-amount">Monto que te pagaron (CLP)</label>
+                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cl-collect-amount">Monto (${isBorrowed ? 'que devolviste' : 'que te pagaron'}, CLP)</label>
                 <input id="cl-collect-amount" type="number" min="1" max="${remaining}" step="1000" required value="${remaining}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cl-collect-account">Entró a la cuenta</label>
+                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cl-collect-account">${isBorrowed ? 'Sale de la cuenta' : 'Entró a la cuenta'}</label>
                 <select id="cl-collect-account" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold">
                   ${liquidAccounts.map(a => `<option value="${a.id}">${esc(a.icon || '💳')} ${esc(a.name)}</option>`).join('')}
                 </select>
@@ -4184,7 +4399,7 @@
             </div>
             <div class="flex justify-end gap-2 pt-1">
               <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
-              <button type="submit" class="px-5 py-2.5 rounded-2xl ${accent.bg} ${accent.bgHover} ${accent.invertBtnText || 'text-white'} text-xs font-bold transition">Registrar cobro</button>
+              <button type="submit" class="px-5 py-2.5 rounded-2xl ${accent.bg} ${accent.bgHover} ${accent.invertBtnText || 'text-white'} text-xs font-bold transition">${isBorrowed ? 'Registrar devolución' : 'Registrar cobro'}</button>
             </div>
           </form>
         `);
@@ -4556,6 +4771,7 @@
 
       // Refresca icono/color de las categorías base guardadas sin tocar topes ni movimientos
       function syncDefaultCategoryStyles() {
+        ensureMissingDefaultCategories();
         const defaults = createDefaultCategories();
         let changed = 0;
         db.categories.forEach(cat => {
@@ -4856,12 +5072,23 @@
         });
       }
 
+      // F4-2 · Revierte un cobro/devolución de préstamo al borrar su movimiento
+      function revertLoanMeta(tx) {
+        const meta = tx && tx.loanMeta;
+        if (!meta || (meta.action !== 'collect' && meta.action !== 'repay')) return;
+        const loan = (db.receivables || []).find(r => r.id === meta.loanId);
+        if (!loan) return;
+        loan.paidAmount = Math.max(0, (Number(loan.paidAmount) || 0) - (Number(meta.appliedAmount) || 0));
+        loan.settled = false;
+      }
+
       function deleteTransaction(txId) {
         const idx = db.transactions.findIndex(t => t.id === txId);
         if (idx === -1) return;
         const tx = db.transactions[idx];
         applyTransactionAccountEffect(tx, -1);
         revertCardPaymentMeta(tx);
+        revertLoanMeta(tx);
         db.transactions.splice(idx, 1);
         saveDB();
         renderApp();
@@ -5327,6 +5554,12 @@
           case 'open-receivable-modal':
             openReceivableModal();
             break;
+          case 'open-loan-lent':
+            openReceivableModal(null, 'lent');
+            break;
+          case 'open-loan-borrowed':
+            openReceivableModal(null, 'borrowed');
+            break;
           case 'open-firebase-config':
             openFirebaseConfigModal();
             break;
@@ -5453,8 +5686,18 @@
         }
         if (ds.addCreditPlan) { openCreditPlanModal(ds.addCreditPlan); return; }
         if (ds.payCard) { openPayCardStatementModal(ds.payCard); return; }
-        if (ds.collectRec) { openCollectReceivableModal(ds.collectRec); return; }
-        if (ds.editRecItem) { openReceivableModal(ds.editRecItem); return; }
+        // F4-2 · Botones de préstamos entre personas
+        if (ds.settleLoan) { openCollectReceivableModal(ds.settleLoan); return; }
+        if (ds.editLoan) { openReceivableModal(ds.editLoan); return; }
+        if (ds.remindLoan) {
+          const loan = (db.receivables || []).find(r => r.id === ds.remindLoan);
+          if (loan) {
+            const pend = Math.max(0, (Number(loan.amount) || 0) - (Number(loan.paidAmount) || 0));
+            copyTextSafe(`Hola ${loan.person || ''} 👋 Te recuerdo que me debes ${formatCLP(pend)}${loan.title ? ` por ${loan.title}` : ''}. ¡Gracias!`);
+            showToast('Recordatorio copiado para WhatsApp.');
+          }
+          return;
+        }
         if (ds.editCreditPlan) {
           const plan = (db.creditPlans || []).find(p => p.id === ds.editCreditPlan);
           if (plan) openCreditPlanModal(plan.cardId, plan.id);
@@ -5599,7 +5842,7 @@
       }
 
       document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-collect-rec],[data-edit-rec-item]');
+        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan]');
         if (!el) return;
         const action = el.dataset.action;
         if (action) {
@@ -5685,6 +5928,11 @@
             if (!parsed) {
               preview.classList.add('hidden');
               preview.innerHTML = '';
+            } else if (parsed.isLoanQuick) {
+              const dirLabel = parsed.loanDirection === 'borrowed' ? 'Me prestaron' : 'Presté';
+              const prep = parsed.loanDirection === 'borrowed' ? 'de' : 'a';
+              preview.innerHTML = `🤝 ${dirLabel} ${formatCLP(parsed.amount)} ${prep} ${esc(parsed.person || 'Contacto')} <span class="opacity-60">(Enter para confirmar)</span>`;
+              preview.classList.remove('hidden');
             } else {
               const cat = getCategoryById(parsed.categoryId);
               const sign = parsed.type === 'expense' ? '-' : '+';
@@ -5759,6 +6007,13 @@
             const parsed = parseQuickEntryText(input ? input.value : '');
             if (!parsed) {
               showToast('No encontré un monto válido. Escribe algo como "12500 lider".', 'error');
+              return;
+            }
+            // F4-3 · Préstamo rápido: abrir modal precargado para confirmar en 1 clic
+            if (parsed.isLoanQuick) {
+              ui.loanPrefill = { amount: parsed.amount, person: parsed.person, title: parsed.title };
+              if (input) input.value = '';
+              openReceivableModal(null, parsed.loanDirection);
               return;
             }
             if (parsed.isCashWithdrawal) {
@@ -6068,7 +6323,7 @@
             break;
           }
 
-          // --- Dinero por cobrar: registro/edición (F3-4) ---
+          // --- Préstamos: registro/edición bidireccional (F4-2) ---
           case 'receivable-form': {
             const recId = form.dataset.recId || '';
             const person = val('rc-person').trim();
@@ -6081,32 +6336,56 @@
               return;
             }
             const existing = recId ? (db.receivables || []).find(r => r.id === recId) : null;
+            const direction = existing ? (existing.direction || 'lent') : (form.dataset.dir || (form.querySelector('input[name="rc-dir"]:checked')?.value) || 'lent');
+            const isBorrowed = direction === 'borrowed';
             if (existing) {
               existing.person = person;
               existing.title = title || existing.title;
               existing.amount = amount;
               existing.dateYMD = dateYMD;
               existing.note = note;
-              showToast('Cobro pendiente actualizado.');
+              showToast('Préstamo actualizado.');
             } else {
               const rec = {
                 id: uid('rcv'),
+                direction,
                 person,
-                title: title || 'Cobro',
+                title: title || (isBorrowed ? 'Préstamo recibido' : 'Préstamo'),
                 amount,
                 paidAmount: 0,
                 dateYMD,
                 note,
                 settled: false,
+                sourceTxId: null,
               };
               db.receivables.push(rec);
-              const discountOn = Boolean(document.getElementById('rc-discount-now')?.checked);
-              const disbAcc = db.accounts.find(a => a.id === val('rc-discount-account') && isLiquidAccount(a));
-              if (discountOn && disbAcc) {
-                rec.disbursedFrom = disbAcc.id;
-                applyTransactionAccountEffect({ type: 'expense', amount, accountId: disbAcc.id, toAccountId: '' }, 1);
+              const cashOn = Boolean(document.getElementById('rc-discount-now')?.checked);
+              const cashAcc = db.accounts.find(a => a.id === val('rc-discount-account') && isLiquidAccount(a));
+              if (cashOn && cashAcc) {
+                const tx = {
+                  id: uid('tx'),
+                  type: isBorrowed ? 'income' : 'expense',
+                  amount,
+                  categoryId: isBorrowed ? 'cat_devolucion' : 'cat_prestamo',
+                  accountId: cashAcc.id,
+                  toAccountId: '',
+                  title: isBorrowed ? `Préstamo de ${person}` : `Préstamo a ${person}`,
+                  note: note || title,
+                  quality: '',
+                  isCashWithdrawal: false,
+                  purpose: '',
+                  dateYMD,
+                  createdAt: Date.now(),
+                  loanMeta: { loanId: rec.id, action: isBorrowed ? 'borrow' : 'lend', appliedAmount: amount },
+                };
+                db.transactions.push(tx);
+                applyTransactionAccountEffect(tx, 1);
+                rec.sourceTxId = tx.id;
+                rec.disbursedFrom = cashAcc.id;
               }
-              showToast(discountOn && disbAcc ? `Cobro registrado y ${formatCLP(amount)} descontados de ${disbAcc.name}.` : 'Cobro pendiente registrado.');
+              showToast(cashOn && cashAcc
+                ? (isBorrowed ? `${formatCLP(amount)} sumados a ${cashAcc.name}.` : `${formatCLP(amount)} descontados de ${cashAcc.name}.`)
+                : 'Préstamo registrado.');
             }
             saveDB();
             renderApp();
@@ -6114,14 +6393,15 @@
             break;
           }
 
-          // --- Dinero por cobrar: registro de pago recibido (F3-4) ---
+          // --- Préstamos: cobro / devolución total o parcial (F4-2) ---
           case 'collect-receivable-form': {
             const rec = (db.receivables || []).find(r => r.id === (form.dataset.recId || ''));
             const acc = db.accounts.find(a => a.id === val('cl-collect-account') && isLiquidAccount(a));
             if (!rec || rec.settled || !acc) {
-              showToast('Cobro o cuenta inválidos.', 'error');
+              showToast('Préstamo o cuenta inválidos.', 'error');
               return;
             }
+            const isBorrowed = rec.direction === 'borrowed';
             const remaining = Math.max(0, (Number(rec.amount) || 0) - (Number(rec.paidAmount) || 0));
             const collectAmt = Math.min(remaining, Math.max(0, Math.round(Number(val('cl-collect-amount')) || 0)));
             if (collectAmt <= 0) {
@@ -6130,18 +6410,19 @@
             }
             const tx = {
               id: uid('tx'),
-              type: 'income',
+              type: isBorrowed ? 'expense' : 'income',
               amount: collectAmt,
-              categoryId: 'cat_devolucion',
+              categoryId: isBorrowed ? 'cat_prestamo' : 'cat_devolucion',
               accountId: acc.id,
               toAccountId: '',
-              title: `Cobro ${rec.person || 'pendiente'}${rec.title ? ` · ${rec.title}` : ''}`,
+              title: isBorrowed ? `Devolución a ${rec.person || 'persona'}` : `Pago préstamo de ${rec.person || 'persona'}`,
               note: rec.note || '',
               quality: '',
               isCashWithdrawal: false,
               purpose: '',
               dateYMD: toYMD(new Date()),
               createdAt: Date.now(),
+              loanMeta: { loanId: rec.id, action: isBorrowed ? 'repay' : 'collect', appliedAmount: collectAmt },
             };
             db.transactions.push(tx);
             applyTransactionAccountEffect(tx, 1);
@@ -6150,7 +6431,9 @@
             saveDB();
             renderApp();
             closeModal();
-            showToast(rec.settled ? `¡${rec.person} te pagó todo! ${formatCLP(collectAmt)} registrados.` : `Abono de ${formatCLP(collectAmt)} registrado.`);
+            showToast(rec.settled
+              ? (isBorrowed ? `Devolviste todo a ${rec.person}.` : `¡${rec.person} te pagó todo!`)
+              : (isBorrowed ? `Devolución de ${formatCLP(collectAmt)} registrada.` : `Abono de ${formatCLP(collectAmt)} registrado.`));
             break;
           }
 
