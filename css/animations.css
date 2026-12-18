@@ -748,12 +748,12 @@ body.reduced-motion .imp-kpi-pop { animation-duration: 0.01ms !important; }
 
 /* ===== ARDEVA · F5-3 — Visor fluido Satisfactory + latido exacto ===== */
 
-/* Ondas periódicas seamless (período 180px, path 360px = 2 ciclos) */
+/* Ondas periódicas seamless — períodos lentos y calmados (Satisfactory) */
 .wave-front {
-  animation: ardevaWaveFront 6.5s linear infinite;
+  animation: ardevaWaveFront 7.5s linear infinite;
 }
 .wave-back {
-  animation: ardevaWaveBack 9s linear infinite reverse;
+  animation: ardevaWaveBack 10.5s linear infinite reverse;
 }
 @keyframes ardevaWaveFront {
   from { transform: translateX(0); }
@@ -764,65 +764,74 @@ body.reduced-motion .imp-kpi-pop { animation-duration: 0.01ms !important; }
   to { transform: translateX(90px); }
 }
 
-/* Llenado del líquido (900ms suave) */
+/* Llenado del líquido (1400ms suave cinematográfico) */
 .budget-liquid {
   transform: translateY(105%);
-  animation: ardevaLiquidRiseSatisf 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ardevaLiquidRiseSatisf 1400ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes ardevaLiquidRiseSatisf {
   to { transform: translateY(0); }
 }
 
-/* Estado límite: presión alta con pausas de tensión */
+/* Estado límite: presión alta con bursts intermitentes de vibración */
 .budget-limit-sphere .budget-sphere-svg {
-  animation: ardevaPressureShake 1.4s ease-in-out infinite;
+  animation: ardevaPressureShake 1.8s ease-in-out infinite;
   transform-origin: center;
 }
 @keyframes ardevaPressureShake {
   0%, 100% { transform: translate(0, 0) rotate(0); }
-  15% { transform: translate(-1.5px, 0.8px) rotate(-0.4deg); }
-  30% { transform: translate(1.4px, -0.9px) rotate(0.35deg); }
-  45% { transform: translate(0, 0) rotate(0); }
-  60% { transform: translate(-1.2px, 0.6px) rotate(-0.3deg); }
-  75% { transform: translate(1.1px, -0.7px) rotate(0.25deg); }
-  90% { transform: translate(0, 0) rotate(0); }
+  8% { transform: translate(-1.5px, 0.8px) rotate(-0.4deg); }
+  16% { transform: translate(1.4px, -0.9px) rotate(0.35deg); }
+  24% { transform: translate(0, 0) rotate(0); }
+  32% { transform: translate(-1.2px, 0.6px) rotate(-0.3deg); }
+  40% { transform: translate(1.1px, -0.7px) rotate(0.25deg); }
+  48% { transform: translate(0, 0) rotate(0); }
+  56% { transform: translate(-1.5px, 0.8px) rotate(-0.4deg); }
+  64% { transform: translate(1.4px, -0.9px) rotate(0.35deg); }
+  72% { transform: translate(0, 0) rotate(0); }
+  80% { transform: translate(-1.2px, 0.6px) rotate(-0.3deg); }
+  88% { transform: translate(1.1px, -0.7px) rotate(0.25deg); }
+  96% { transform: translate(0, 0) rotate(0); }
 }
-.budget-limit-sphere .budget-cracks { animation: ardevaCrackFlickerSatisf 2s ease-in-out infinite; }
+.budget-limit-sphere .budget-cracks { animation: ardevaCrackFlickerSatisf 1.6s ease-in-out infinite; }
 @keyframes ardevaCrackFlickerSatisf {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.85; }
+  0%, 100% { opacity: 0.35; }
+  20% { opacity: 0.7; }
+  40% { opacity: 0.5; }
+  60% { opacity: 0.85; }
+  80% { opacity: 0.45; }
 }
 
-/* Estado reventado: estallido + fractura limpia + tensión residual */
+/* Estado reventado: presión 550ms → fractura radial + gotas → vino tinto */
 .budget-exploded-sphere .budget-sphere-svg {
-  animation: ardevaBurstSatisf 700ms cubic-bezier(0.22, 1, 0.36, 1) both, ardevaPressureShake 1.8s ease-in-out 800ms infinite;
+  animation: ardevaPressureShake 550ms ease-in-out both, ardevaBurstSatisf 550ms cubic-bezier(0.22,1,0.36,1) 550ms both, ardevaPressureShake 2s ease-in-out 1100ms infinite;
   transform-origin: center;
 }
 @keyframes ardevaBurstSatisf {
   0% { transform: scale(1); }
-  20% { transform: scale(1.08) rotate(-2deg); }
-  40% { transform: scale(0.95) rotate(1.5deg); }
-  60% { transform: scale(1.03) rotate(-0.7deg); }
-  80% { transform: scale(0.98) rotate(0.3deg); }
+  15% { transform: scale(1.1) rotate(-3deg); }
+  35% { transform: scale(0.92) rotate(2.5deg); }
+  55% { transform: scale(1.05) rotate(-1.2deg); }
+  75% { transform: scale(0.97) rotate(0.6deg); }
   100% { transform: scale(1) rotate(0); }
 }
-.budget-exploded-sphere .budget-cracks { opacity: 0.9; }
+.budget-exploded-sphere .budget-cracks { opacity: 0.95; animation: ardevaCrackFlickerSatisf 1.2s ease-in-out infinite; }
 .budget-exploded-sphere .budget-burst-debris circle {
-  animation: ardevaDebrisSatisf 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ardevaDebrisSatisf 700ms cubic-bezier(0.22,1,0.36,1) 600ms both;
   transform-box: fill-box;
   transform-origin: center;
 }
-.budget-exploded-sphere .budget-burst-debris circle:nth-child(2n) { animation-delay: 60ms; }
-.budget-exploded-sphere .budget-burst-debris circle:nth-child(3n) { animation-delay: 120ms; }
+.budget-exploded-sphere .budget-burst-debris circle:nth-child(2n) { animation-delay: 660ms; }
+.budget-exploded-sphere .budget-burst-debris circle:nth-child(3n) { animation-delay: 720ms; }
 @keyframes ardevaDebrisSatisf {
-  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
-  25% { opacity: 1; }
-  100% { transform: translate(var(--dx, 14px), var(--dy, -18px)) scale(1); opacity: 0.85; }
+  0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--dx, 18px), var(--dy, -24px)) scale(1); opacity: 0.8; }
 }
-.budget-exploded-sphere .budget-liquid { animation: ardevaLiquidRiseSatisf 900ms cubic-bezier(0.22,1,0.36,1) both, ardevaSloshSatisf 2.4s ease-in-out 900ms infinite; }
+.budget-exploded-sphere .budget-liquid { animation: ardevaLiquidRiseSatisf 1400ms cubic-bezier(0.22,1,0.36,1) both, ardevaSloshSatisf 2.8s ease-in-out 1400ms infinite; }
 @keyframes ardevaSloshSatisf {
   0%, 100% { transform: translateY(0) rotate(0); }
-  50% { transform: translateY(-3px) rotate(0.5deg); }
+  50% { transform: translateY(-4px) rotate(0.6deg); }
 }
 
 /* Pulso en "Pasado por $X" de categorías */
@@ -845,26 +854,62 @@ body.reduced-motion .imp-kpi-pop { animation-duration: 0.01ms !important; }
   48% { transform: scale(1); text-shadow: 0 0 0 rgba(225, 29, 72, 0); }
 }
 
-/* Paleta budget-exploded (claro y oscuro) */
+/* Paleta budget-exploded integral (claro y oscuro) — TODAS las cards */
 .budget-exploded section,
-.budget-exploded > section {
-  background: #FBF2F2 !important;
-  border-color: rgba(190, 18, 60, 0.28) !important;
+.budget-exploded > section,
+.budget-exploded .rounded-3xl,
+.budget-exploded .rounded-2xl {
+  background: #FCF3F3 !important;
+  border-color: rgba(190, 18, 60, 0.25) !important;
 }
-.budget-exploded .text-paper-900 { color: #3a2320 !important; }
+.budget-exploded .text-paper-900,
+.budget-exploded .text-paper-700 { color: #3a2320 !important; }
 .budget-exploded [class*="text-rose"] { color: #be123c !important; }
+.budget-exploded .bg-emerald-600\/10,
+.budget-exploded .bg-emerald-500\/10 { background: rgba(190, 18, 60, 0.08) !important; }
+.budget-exploded .bg-blue-600\/10,
+.budget-exploded .bg-blue-500\/10 { background: rgba(190, 18, 60, 0.06) !important; }
+.budget-exploded .bg-amber-500\/10 { background: rgba(190, 18, 60, 0.07) !important; }
+.budget-exploded .border-emerald-600\/20,
+.budget-exploded .border-emerald-500\/20 { border-color: rgba(190, 18, 60, 0.2) !important; }
+.budget-exploded .border-blue-600\/20,
+.budget-exploded .border-blue-500\/20 { border-color: rgba(190, 18, 60, 0.18) !important; }
+.budget-exploded .text-emerald-700,
+.budget-exploded .text-emerald-600 { color: #be123c !important; }
+.budget-exploded .text-blue-700,
+.budget-exploded .text-blue-600 { color: #be123c !important; }
+.budget-exploded .text-amber-700,
+.budget-exploded .text-amber-600 { color: #be123c !important; }
+
 .dark .budget-exploded section,
-.dark .budget-exploded > section {
-  background: #181014 !important;
-  border-color: rgba(225, 29, 72, 0.35) !important;
+.dark .budget-exploded > section,
+.dark .budget-exploded .rounded-3xl,
+.dark .budget-exploded .rounded-2xl {
+  background: #1A0E13 !important;
+  border-color: rgba(225, 29, 72, 0.36) !important;
 }
 .dark .budget-exploded .text-paper-900,
 .dark .budget-exploded .text-white { color: #f5e8ea !important; }
 .dark .budget-exploded [class*="text-rose"] { color: #fb7185 !important; }
-.budget-exploded .bg-paper-100\/80,
-.budget-exploded .bg-paper-200\/80 { background: rgba(190, 18, 60, 0.07) !important; }
+.dark .budget-exploded .bg-emerald-600\/10,
+.dark .budget-exploded .bg-emerald-950\/35 { background: rgba(225, 29, 72, 0.12) !important; }
+.dark .budget-exploded .bg-blue-600\/10,
+.dark .budget-exploded .bg-blue-950\/40 { background: rgba(225, 29, 72, 0.10) !important; }
+.dark .budget-exploded .bg-amber-500\/10 { background: rgba(225, 29, 72, 0.11) !important; }
+.dark .budget-exploded .border-emerald-600\/20,
+.dark .budget-exploded .border-emerald-800\/45 { border-color: rgba(225, 29, 72, 0.3) !important; }
+.dark .budget-exploded .border-blue-600\/20,
+.dark .budget-exploded .border-blue-800\/50 { border-color: rgba(225, 29, 72, 0.28) !important; }
+.dark .budget-exploded .text-emerald-700,
+.dark .budget-exploded .text-emerald-400 { color: #fb7185 !important; }
+.dark .budget-exploded .text-blue-700,
+.dark .budget-exploded .text-blue-400 { color: #fb7185 !important; }
+.dark .budget-exploded .text-amber-700,
+.dark .budget-exploded .text-amber-400 { color: #fb7185 !important; }
 .dark .budget-exploded .bg-obsidian-800\/70,
 .dark .budget-exploded .bg-obsidian-800 { background: rgba(225, 29, 72, 0.10) !important; }
+.budget-exploded .bg-paper-100\/80,
+.budget-exploded .bg-paper-200\/80 { background: rgba(190, 18, 60, 0.07) !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .wave-front, .wave-back, .budget-liquid, .budget-limit-sphere .budget-sphere-svg,
@@ -1216,3 +1261,89 @@ body.reduced-motion .chart-enter .chart-line-dot {
   0% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+/* ===== ARDEVA · C4 — Cortinilla Presupuesto cinematográfica ===== */
+
+/* Fase 1 (0-750ms): barras oscilan */
+.ardeva-scene .scene-bar {
+  animation: ardevaBarOscCine 750ms ease-in-out both;
+}
+.ardeva-scene .scene-bar:nth-child(1) { animation-delay: 0ms; }
+.ardeva-scene .scene-bar:nth-child(2) { animation-delay: 80ms; }
+.ardeva-scene .scene-bar:nth-child(3) { animation-delay: 160ms; }
+@keyframes ardevaBarOscCine {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-18px); }
+  50% { transform: translateY(8px); }
+  75% { transform: translateY(-12px); }
+}
+
+/* Fase 2 (750-1250ms): barras bajan a baseline → línea */
+.ardeva-scene .scene-bar {
+  animation: ardevaBarOscCine 750ms ease-in-out both,
+             ardevaBarFlattenCine 500ms cubic-bezier(0.22,1,0.36,1) 750ms both;
+}
+@keyframes ardevaBarFlattenCine {
+  0% { transform: translateY(0) scaleY(1); opacity: 1; }
+  100% { transform: translateY(calc(50% - 8px)) scaleY(0.15); opacity: 0.6; }
+}
+.ardeva-scene .scene-budget-line {
+  animation: ardevaLineGrowCine 500ms cubic-bezier(0.22,1,0.36,1) 1000ms both;
+  transform-origin: left center;
+}
+@keyframes ardevaLineGrowCine {
+  0% { transform: scaleX(0); opacity: 0; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+/* Fase 3 (1250-1900ms): línea → palabra Presupuesto */
+.ardeva-scene .scene-budget-word {
+  animation: ardevaWordInCine 650ms cubic-bezier(0.22,1,0.36,1) 1250ms both,
+             ardevaWordGlowCine 400ms ease-in-out 1600ms both;
+}
+@keyframes ardevaWordInCine {
+  0% { opacity: 0; transform: scale(0.7) translateY(20px); letter-spacing: 0.3em; }
+  100% { opacity: 1; transform: scale(1) translateY(0); letter-spacing: 0.12em; }
+}
+@keyframes ardevaWordGlowCine {
+  0%, 100% { text-shadow: 0 0 20px rgba(16,185,129,0.3); }
+  50% { text-shadow: 0 0 35px rgba(16,185,129,0.6); }
+}
+
+/* Fase 4 (1900-2300ms): fade suave */
+.ardeva-scene .scene-budget-word {
+  animation: ardevaWordInCine 650ms cubic-bezier(0.22,1,0.36,1) 1250ms both,
+             ardevaWordGlowCine 400ms ease-in-out 1600ms both,
+             ardevaWordFadeCine 400ms ease-in 1900ms both;
+}
+@keyframes ardevaWordFadeCine {
+  0% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+
+/* Ocultar línea y barras en fase final */
+.ardeva-scene .scene-budget-line {
+  animation: ardevaLineGrowCine 500ms cubic-bezier(0.22,1,0.36,1) 1000ms both,
+             ardevaLineFadeCine 400ms ease-in 1900ms both;
+}
+@keyframes ardevaLineFadeCine {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.ardeva-scene .scene-bar {
+  animation: ardevaBarOscCine 750ms ease-in-out both,
+             ardevaBarFlattenCine 500ms cubic-bezier(0.22,1,0.36,1) 750ms both,
+             ardevaBarFadeCine 400ms ease-in 1900ms both;
+}
+@keyframes ardevaBarFadeCine {
+  0% { opacity: 0.6; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ardeva-scene .scene-bar, .ardeva-scene .scene-budget-line, .ardeva-scene .scene-budget-word {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+  }
+}
+body.reduced-motion .ardeva-scene .scene-bar, body.reduced-motion .ardeva-scene .scene-budget-line,
+body.reduced-motion .ardeva-scene .scene-budget-word { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

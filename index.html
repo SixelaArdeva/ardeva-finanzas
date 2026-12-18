@@ -2746,12 +2746,12 @@
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 ${isBudgetExploded ? 'budget-exploded' : ''}">
             <!-- Esfera de Presupuesto -->
             <section class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between gap-4">
-              <div class="flex items-center justify-between">
-                <div>
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
                   <h2 class="text-sm font-bold text-paper-900 dark:text-white">Presupuesto mensual</h2>
                   <p class="text-xs text-paper-500 dark:text-slate-400">Mensualmente · desde el día ${db.settings.monthStartDay || 1} · Tus topes mensuales por área para controlar tus gastos sin mezclarlos con tu ahorro.</p>
                 </div>
-                <button type="button" data-action="open-budget-settings" class="px-3 py-1.5 rounded-xl text-xs font-bold ${accent.bgSoft} ${accent.text} hover:opacity-85 transition">Ajustar</button>
+                <button type="button" data-action="open-budget-settings" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold ${accent.bgSoft} ${accent.text} hover:opacity-85 transition">Ajustar</button>
               </div>
               ${renderBudgetWaveSVG(totals.expense, effectiveBudget, accent)}
               <div class="rounded-2xl bg-paper-100/80 dark:bg-obsidian-800/70 border border-paper-300/60 dark:border-slate-800 px-3.5 py-3 space-y-1.5">

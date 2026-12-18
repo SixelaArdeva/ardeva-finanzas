@@ -234,9 +234,7 @@
     textSweep,
     chartEntrances,
     rowSweep,
-    enhanceRoot(root) {
-      // Placeholder: si en el futuro se necesita enhance desde motion
-    },
+    // (reservado para futuras extensiones)
     // M6: escaneo al abrir review
     animateImportReview() {
       if (reduced()) return;
@@ -293,7 +291,7 @@
         inicio: { swap: reducedMode ? 0 : Math.round(180 * scale), total: reducedMode ? 150 : Math.round(360 * scale) },
         cuentas: { swap: reducedMode ? 0 : Math.round(1100 * scale), total: reducedMode ? 150 : Math.round(2200 * scale) },
         resumen: { swap: reducedMode ? 0 : Math.round(480 * scale), total: reducedMode ? 150 : Math.round(1000 * scale) },
-        presupuesto: { swap: reducedMode ? 0 : Math.round(560 * scale), total: reducedMode ? 150 : Math.round(1150 * scale) },
+        presupuesto: { swap: reducedMode ? 0 : Math.round(950 * scale), total: reducedMode ? 150 : Math.round(2300 * scale) },
         metas: { swap: reducedMode ? 0 : Math.round(1050 * scale), total: reducedMode ? 150 : Math.round(2100 * scale) },
       };
       const t = timings[nextTab] || timings.inicio;
@@ -325,14 +323,14 @@
       } else if (nextTab === 'presupuesto') {
         sceneHtml = `
           <div class="ardeva-scene" style="position:absolute;inset:0;">
-            <div style="display:flex;flex-direction:column;align-items:center;gap:18px;">
-              <div class="scene-bars" style="display:flex;align-items:flex-end;gap:14px;height:120px;">
-                <div class="scene-bar" style="width:18px;height:80px;background:#10b981;border-radius:4px 4px 0 0;"></div>
-                <div class="scene-bar" style="width:18px;height:100px;background:#f59e0b;border-radius:4px 4px 0 0;"></div>
-                <div class="scene-bar" style="width:18px;height:60px;background:#3b82f6;border-radius:4px 4px 0 0;"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+              <div class="scene-bars" style="display:flex;align-items:flex-end;gap:16px;height:140px;">
+                <div class="scene-bar" style="width:20px;height:90px;background:#10b981;border-radius:5px 5px 0 0;"></div>
+                <div class="scene-bar" style="width:20px;height:115px;background:#f59e0b;border-radius:5px 5px 0 0;"></div>
+                <div class="scene-bar" style="width:20px;height:70px;background:#3b82f6;border-radius:5px 5px 0 0;"></div>
               </div>
-              <div class="scene-budget-line" style="width:120px;height:2px;background:#334155;"></div>
-              <div class="scene-budget-word" style="font-size:1.6rem;font-weight:800;color:#10b981;letter-spacing:0.08em;">Presupuesto</div>
+              <div class="scene-budget-line" style="width:140px;height:3px;background:#334155;border-radius:2px;"></div>
+              <div class="scene-budget-word" style="font-family:'Orbitron',sans-serif;font-size:1.8rem;font-weight:800;color:#10b981;letter-spacing:0.12em;text-shadow:0 0 20px rgba(16,185,129,0.3);">Presupuesto</div>
             </div>
           </div>`;
       } else if (nextTab === 'metas') {
