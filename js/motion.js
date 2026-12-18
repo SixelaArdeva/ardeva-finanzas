@@ -23,100 +23,66 @@
   // ------------------------------------------------------------------
   // 1. SPLASH DE APERTURA
   // ------------------------------------------------------------------
+  // Icono y wordmark oficiales: fuente única en index.html (window.*)
   function getPrismIconSVG(size = 64) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="prismBg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#11151B"/><stop offset="100%" stop-color="#1B212A"/>
-        </linearGradient>
-        <linearGradient id="emeraldEdge" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#22D3EE"/>
-        </linearGradient>
-        <linearGradient id="coralEdge" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#F43F5E"/><stop offset="100%" stop-color="#FB7185"/>
-        </linearGradient>
-        <linearGradient id="facet" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgba(255,255,255,0.12)"/><stop offset="100%" stop-color="rgba(255,255,255,0.03)"/>
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="url(#prismBg)"/>
-      <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#334155" stroke-width="1.5" opacity="0.6"/>
-      <path d="M20 44 L32 18 L44 44" fill="none" stroke="url(#emeraldEdge)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M44 44 L32 18 L20 44" fill="none" stroke="url(#coralEdge)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M22 42 L32 22 L42 42 Z" fill="url(#facet)"/>
-      <path d="M20 44 L44 44" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
-      <ellipse cx="24" cy="28" rx="8" ry="4" fill="rgba(255,255,255,0.1)" transform="rotate(-20 24 28)"/>
-    </svg>`;
+    return window.getArdevaIconSVG ? window.getArdevaIconSVG(size) : '';
   }
-
   function getArdevaWordmarkSplash() {
-    const isDark = document.documentElement.classList.contains('dark');
-    const strokeColor = isDark ? '#ECFEFF' : '#1E242B';
-    const accentColor = isDark ? '#10B981' : '#059669';
-    const accentColor2 = isDark ? '#22D3EE' : '#0284C7';
-    return `<svg width="280" height="56" viewBox="0 0 140 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M4 24 L14 4 L24 24" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M32 24 V4 h8 a6 6 0 0 1 0 12 h-8" stroke="${accentColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="38" cy="16" r="1.8" fill="${accentColor}"/>
-      <path d="M50 24 V4 h10 a8 8 0 0 1 0 16 h-10" stroke="${accentColor2}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M72 24 V4 h16 M72 14 h12 M72 24 h16" stroke="${strokeColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M96 4 L106 24 L116 4" stroke="${accentColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M124 24 L134 4 L144 24" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`;
+    return window.getArdevaWordmarkSVG ? window.getArdevaWordmarkSVG(44, true) : '';
   }
 
   function startSplash() {
     const scale = getTimeScale();
     if (scale === 0 || reduced()) return;
     const isAgile = scale < 1;
+    const isDark = document.documentElement.classList.contains('dark');
     const splash = document.createElement('div');
     splash.id = 'ardeva-splash';
-    splash.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background-color:#F2F0EA;transition:opacity 320ms ease;';
-    if (document.documentElement.classList.contains('dark')) splash.style.backgroundColor = '#0D1014';
-    // Prism icon + ΛRDEVΛ + FINΛNZΛS
+    splash.style.cssText = `position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background-color:${isDark ? '#0D1014' : '#F2F0EA'};transition:background-color ${isAgile ? 300 : 600}ms ease;`;
     splash.innerHTML = `
-      <div id="splash-prism" style="opacity:0;transform:scale(0.9);transition:opacity ${isAgile ? '400' : '600'}ms ease,transform ${isAgile ? '500' : '800'}ms cubic-bezier(0.22,1,0.36,1);">${getPrismIconSVG(isAgile ? 48 : 64)}</div>
-      <div id="splash-logo" style="margin-top:${isAgile ? '12' : '16'}px;opacity:0;transform:scale(0.95);transition:opacity ${isAgile ? '400' : '600'}ms ease,transform ${isAgile ? '500' : '800'}ms cubic-bezier(0.22,1,0.36,1);">${getArdevaWordmarkSplash()}</div>
-      <div id="splash-sub" style="margin-top:${isAgile ? '10' : '14'}px;font-family:'Orbitron',sans-serif;font-size:${isAgile ? '1rem' : '1.2rem'};font-weight:700;letter-spacing:0.34em;color:#334155;opacity:0;transition:opacity ${isAgile ? '300' : '400'}ms ease,letter-spacing ${isAgile ? '400' : '800'}ms ease;">FINΛNZΛS</div>
+      <div id="splash-prism" style="opacity:0;transform:scale(0.9);transition:opacity ${isAgile ? '350' : '600'}ms ease,transform ${isAgile ? '450' : '800'}ms cubic-bezier(0.22,1,0.36,1);">${getPrismIconSVG(isAgile ? 48 : 64)}</div>
+      <div id="splash-logo" style="margin-top:${isAgile ? '12' : '16'}px;opacity:0;transform:scale(0.95);color:${isDark ? '#ECFEFF' : '#1E242B'};transition:opacity ${isAgile ? '350' : '600'}ms ease ${isAgile ? '100' : '250'}ms,transform ${isAgile ? '450' : '800'}ms cubic-bezier(0.22,1,0.36,1) ${isAgile ? '100' : '250'}ms;">${getArdevaWordmarkSplash()}</div>
     `;
     document.body.appendChild(splash);
+    const sub = splash.querySelector('.ardeva-wm-sub');
+    if (sub) { sub.style.opacity = '0'; sub.style.transition = `opacity ${isAgile ? '300' : '450'}ms ease ${isAgile ? '200' : '350'}ms, letter-spacing ${isAgile ? '500' : '800'}ms ease`; }
     const mainTitle = document.getElementById('sidebar-brand-mark') || document.getElementById('mobile-brand-mark');
     if (!mainTitle) { splash.remove(); return; }
 
-    // Fase 1: reveal prism + wordmark (0-950ms cinematic / 0-450ms agile)
-    const t1 = isAgile ? 150 : 350;
+    // Fase 1 (0-950ms): reveal prisma + ΛRDEVΛ; FINΛNZΛS aparece ~300ms
     setTimeout(() => {
       const prism = splash.querySelector('#splash-prism');
       const logo = splash.querySelector('#splash-logo');
-      const sub = splash.querySelector('#splash-sub');
       if (prism) { prism.style.opacity = '1'; prism.style.transform = 'scale(1)'; }
       if (logo) { logo.style.opacity = '1'; logo.style.transform = 'scale(1)'; }
-      setTimeout(() => {
-        if (sub) sub.style.opacity = '1';
-      }, t1);
+      if (sub) setTimeout(() => { sub.style.opacity = '0.72'; }, isAgile ? 200 : 350);
     }, isAgile ? 50 : 100);
 
-    // Fase 2: FINΛNZΛS expande y disuelve (950-1750ms cinematic)
-    const t2 = isAgile ? 450 : 950;
+    // Fase 2 (950-1750ms): FINΛNZΛS se expande y disuelve; ΛRDEVΛ se apaga suave
+    const t2 = isAgile ? 480 : 950;
     setTimeout(() => {
-      const sub = splash.querySelector('#splash-sub');
-      if (sub) {
-        sub.style.letterSpacing = isAgile ? '0.5em' : '0.6em';
-        sub.style.opacity = '0';
-      }
+      if (sub) { sub.style.letterSpacing = isAgile ? '0.55em' : '0.62em'; sub.style.opacity = '0'; }
+      const logo = splash.querySelector('#splash-logo');
+      if (logo) logo.style.opacity = '0';
     }, t2);
 
-    // Fase 3: vuelo al brand mark (1750-2750ms cinematic)
-    const t3 = isAgile ? 700 : 1750;
+    // Fase 3 (1750-2650ms): el prisma vuela al brand mark y el fondo se disuelve
+    const t3 = isAgile ? 750 : 1750;
     setTimeout(() => {
-      const splashR = splash.getBoundingClientRect();
-      const brandR = mainTitle.getBoundingClientRect();
-      const dx = brandR.left - splashR.left, dy = brandR.top - splashR.top;
-      const dur = isAgile ? 500 : 1000;
-      splash.style.transition = `transform ${dur}ms cubic-bezier(0.22,1,0.36,1), opacity ${isAgile ? 200 : 320}ms ease`;
-      splash.style.transform = `translate(${dx}px, ${dy}px) scale(0.6)`;
-      splash.style.opacity = '0';
-      setTimeout(() => splash.remove(), dur + 100);
+      const prismEl = splash.querySelector('#splash-prism');
+      splash.style.backgroundColor = 'transparent';
+      if (!prismEl) { splash.remove(); return; }
+      const pRect = prismEl.getBoundingClientRect();
+      const bRect = mainTitle.getBoundingClientRect();
+      const dx = (bRect.left + bRect.width / 2) - (pRect.left + pRect.width / 2);
+      const dy = (bRect.top + bRect.height / 2) - (pRect.top + pRect.height / 2);
+      const scaleTarget = Math.max(0.4, bRect.width / pRect.width);
+      const dur = isAgile ? 550 : 950;
+      prismEl.style.transition = `transform ${dur}ms cubic-bezier(0.22,1,0.36,1), opacity ${isAgile ? 250 : 450}ms ease ${Math.round(dur * 0.5)}ms`;
+      prismEl.style.transformOrigin = 'center center';
+      prismEl.style.transform = `translate(${dx}px, ${dy}px) scale(${scaleTarget})`;
+      prismEl.style.opacity = '0';
+      setTimeout(() => splash.remove(), dur + 120);
     }, t3);
 
     // Skip instantáneo

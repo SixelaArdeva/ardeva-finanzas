@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 5,
-    fix: 12,
-    tag: 'v5 · fix 5.12',
-    shortTag: 'v5.12',
+    fix: 13,
+    tag: 'v5 · fix 5.13',
+    shortTag: 'v5.13',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v5 · fix 5.13', summary: 'Wordmark SVG ΛRDEVΛ monocromo de geometría exacta, icono prisma unificado en toda la app y splash cinematográfico coherente.' },
       { ver: 'v5 · fix 5.12', summary: 'Cierre v5: identidad oficial Prisma ARDEVA, odómetro rueda de auto, tanque sin cortes, intros y morphing final verificados.' },
       { ver: 'v5 · fix 5.11', summary: 'Gráficas elaboradas desde vacío (barras, área, dona WAAPI) y morphing coreografiado real Dona↔Barras↔Línea con tooltips.' },
       { ver: 'v5 · fix 5.10', summary: 'Odometer mecánico rueda de auto con tambores verticales y intros de pestaña garantizadas en modo cinematográfico.' },
