@@ -26,22 +26,23 @@
     return tip;
   }
   // Ancla = punto exacto en coords de pantalla; la flecha (--arrow-x) apunta siempre a él
-  function showTip(html, ax, ay) {
+  function showTip(html, ax, ay, accent) {
     const t = ensureTip();
     t.innerHTML = html;
     t.classList.add('tip-on');
     t.classList.remove('tip-below');
-    const r = t.getBoundingClientRect();
-    const w = r.width, h = r.height;
-    let top = ay - h - 14;
-    let below = false;
-    if (top < 8) { top = ay + 16; below = true; }
-    if (top + h > innerHeight - 8) top = Math.max(8, innerHeight - h - 8);
-    let left = Math.max(12, Math.min(ax - w / 2, innerWidth - w - 12));
+    const tw = t.offsetWidth, th = t.offsetHeight;
+    const margin = 12;
+    const rawLeft = ax - tw / 2;
+    const left = Math.max(margin, Math.min(window.innerWidth - tw - margin, rawLeft));
+    const placeBelow = (ay - th - 16) < margin;
+    const top = placeBelow ? ay + 16 : ay - th - 14;
     t.style.left = left + 'px';
     t.style.top = top + 'px';
-    t.style.setProperty('--arrow-x', Math.max(10, Math.min(ax - left, w - 10)) + 'px');
-    t.classList.toggle('tip-below', below);
+    const arrowLeft = Math.max(16, Math.min(tw - 16, ax - left));
+    t.style.setProperty('--arrow-x', arrowLeft + 'px');
+    t.style.setProperty('--tip-accent', accent || '#10B981');
+    t.classList.toggle('tip-below', placeBelow);
   }
   function hideTip() { if (tip) tip.classList.remove('tip-on', 'tip-below'); }
 
@@ -49,8 +50,8 @@
   function tipHtmlFor(el) {
     const d = el.dataset || {};
     if (d.tipTitle !== undefined || d.tipKind !== undefined || d.tipAmount !== undefined) {
-      let h = '';
-      if (d.tipTitle) h += `<div class="tip-title">${d.tipTitle}</div>`;
+      let h = '<div class="tip-accent-line"></div>';
+      if (d.tipTitle) h += `<div class="tip-head"><span class="tip-dot"></span><span class="tip-title">${d.tipTitle}</span></div>`;
       if (d.tipKind) h += `<div class="tip-kind">${d.tipKind}</div>`;
       if (d.tipAmount) h += `<div class="tip-amount">${d.tipAmount}</div>`;
       if (d.tipCount) h += `<div class="tip-count">${d.tipCount}</div>`;
@@ -68,16 +69,24 @@
     return h;
   }
 
-  // Convierte coords del viewBox SVG a píxeles de pantalla (sin depender de transforms)
+  // V6.3: coordenada SVG → pantalla PIXEL-EXACTA vía getScreenCTM (maneja letterboxing de viewBox)
   function svgPointToScreen(svg, x, y) {
+    try {
+      const pt = svg.createSVGPoint();
+      pt.x = Number(x) || 0;
+      pt.y = Number(y) || 0;
+      const ctm = svg.getScreenCTM();
+      if (ctm) {
+        const sp = pt.matrixTransform(ctm);
+        return { x: sp.x, y: sp.y };
+      }
+    } catch (e) { /* fallback abajo */ }
     const r = svg.getBoundingClientRect();
     const vb = svg.viewBox && svg.viewBox.baseVal;
     const hasVb = vb && vb.width > 0;
-    const scaleX = r.width / (hasVb ? vb.width : r.width);
-    const scaleY = r.height / (hasVb ? vb.height : r.height);
     return {
-      x: r.left + ((x || 0) - (hasVb ? vb.x : 0)) * scaleX,
-      y: r.top + ((y || 0) - (hasVb ? vb.y : 0)) * scaleY
+      x: r.left + ((x || 0) - (hasVb ? vb.x : 0)) * (r.width / (hasVb ? vb.width : r.width)),
+      y: r.top + ((y || 0) - (hasVb ? vb.y : 0)) * (r.height / (hasVb ? vb.height : r.height))
     };
   }
 
@@ -88,8 +97,11 @@
     if (activeHit) {
       const svg = activeHit.svg;
       svg.querySelectorAll('.is-lit').forEach(el => el.classList.remove('is-lit'));
+      svg.querySelectorAll('.chart-bar-rect.is-dim').forEach(el => el.classList.remove('is-dim'));
       const guide = svg.querySelector('.summary-hover-guide');
       if (guide) guide.classList.remove('is-on');
+      if (svg._barPulse && svg._barPulse.parentNode) svg._barPulse.remove();
+      svg._barPulse = null;
     }
     if (haloEl && haloEl.parentNode) haloEl.remove();
     haloEl = null;
@@ -105,6 +117,35 @@
     // Resaltar SOLO la barra/punto de esa columna
     const target = svg.querySelector(`.chart-bar-rect[data-idx="${idx}"], .chart-line-dot[data-idx="${idx}"]`);
     if (target) target.classList.add('is-lit');
+    let accent = null;
+    const mode = svg.dataset.chartSvg;
+
+    // Modo barras: aura "pálpito" expandida 3px (solo arriba, jamás bajo $0) + dim de hermanas
+    if (mode === 'bar' && target) {
+      let pulse = svg._barPulse;
+      if (!pulse) {
+        pulse = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        pulse.setAttribute('class', 'summary-bar-pulse');
+        pulse.setAttribute('pointer-events', 'none');
+        svg._barPulse = pulse;
+      }
+      const bx = parseFloat(target.getAttribute('x')) || 0;
+      const by = parseFloat(target.getAttribute('y')) || 0;
+      const bw = parseFloat(target.getAttribute('width')) || 0;
+      const bh = parseFloat(target.getAttribute('height')) || 0;
+      pulse.setAttribute('x', (bx - 3).toFixed(1));
+      pulse.setAttribute('y', Math.max(0, by - 3).toFixed(1));
+      pulse.setAttribute('width', (bw + 6).toFixed(1));
+      pulse.setAttribute('height', (bh + 3).toFixed(1)); // +3 solo arriba: el fondo queda en la baseline
+      pulse.setAttribute('rx', '7');
+      pulse.setAttribute('fill', target.getAttribute('fill') || '#10B981');
+      pulse.setAttribute('opacity', '0.5');
+      const firstBar = svg.querySelector('.chart-bar-rect');
+      if (firstBar) svg.insertBefore(pulse, firstBar); // detrás de todas las barras
+      else svg.appendChild(pulse);
+      svg.querySelectorAll('.chart-bar-rect').forEach(b => b.classList.toggle('is-dim', b !== target));
+      accent = target.getAttribute('fill');
+    }
 
     // Guía vertical en x_i exacto
     const gx = parseFloat(col.dataset.tipX);
@@ -116,7 +157,6 @@
     }
 
     // Halo concéntrico para puntos de línea (coords SVG exactas → 0px deriva)
-    const mode = svg.dataset.chartSvg;
     if (mode === 'line') {
       const dot = svg.querySelector(`.chart-line-dot[data-idx="${idx}"]`);
       if (dot) {
@@ -129,14 +169,19 @@
         haloEl.style.transformBox = 'fill-box';
         haloEl.style.transformOrigin = 'center';
         svg.appendChild(haloEl);
+        accent = dot.getAttribute('stroke');
       }
     }
 
-    // Tooltip anclado al punto/dato exacto (coords viewBox → pantalla)
-    const ax = parseFloat(col.dataset.tipX);
-    const ay = parseFloat(col.dataset.tipY);
+    // Tooltip anclado al punto/dato exacto (getScreenCTM → pantalla, pixel-perfect)
+    let ax = parseFloat(col.dataset.tipX);
+    let ay = parseFloat(col.dataset.tipY);
+    if (mode === 'bar' && target) {
+      const th = parseFloat(target.getAttribute('height')) || 0;
+      if (th < 10) ay -= 8; // barras diminutas/$0: anclar un poco sobre la baseline
+    }
     const pt = svgPointToScreen(svg, isNaN(ax) ? 0 : ax, isNaN(ay) ? 0 : ay);
-    showTip(tipHtmlFor(col), pt.x, pt.y);
+    showTip(tipHtmlFor(col), pt.x, pt.y, accent);
   }
 
   // ---------- Dona: secuencial con leyenda sincronizada ----------
@@ -240,6 +285,56 @@
         set('donut-center-pct', tp || '100%');
       }
     }
+  }
+
+  // ---------- Dona: arco de pulso concéntrico + punto medio exacto (V6.3) ----------
+  let donutPulse = null;
+  function updateDonutPulse(catId) {
+    const svg = document.querySelector('svg[data-chart-svg="donut"]');
+    if (!svg) return null;
+    const seg = svg.querySelector(`.donut-seg[data-donut-slice="${CSS.escape(catId)}"]`);
+    if (!seg) return null;
+    if (!donutPulse || donutPulse.parentNode !== svg) {
+      donutPulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      donutPulse.setAttribute('class', 'donut-pulse-arc');
+      donutPulse.setAttribute('pointer-events', 'none');
+      svg.appendChild(donutPulse);
+    }
+    const rSeg = parseFloat(seg.getAttribute('r'));
+    const r = rSeg + 8;
+    const scale = r / rSeg;
+    donutPulse.setAttribute('cx', seg.getAttribute('cx'));
+    donutPulse.setAttribute('cy', seg.getAttribute('cy'));
+    donutPulse.setAttribute('r', r);
+    donutPulse.setAttribute('fill', 'none');
+    donutPulse.setAttribute('stroke', seg.getAttribute('stroke'));
+    donutPulse.setAttribute('stroke-width', '5');
+    donutPulse.setAttribute('stroke-linecap', 'butt');
+    // Escalar dasharray al nuevo radio para cubrir exactamente el mismo arco angular
+    const dashParts = (seg.getAttribute('stroke-dasharray') || '').trim().split(/\s+/).map(Number);
+    if (dashParts.length >= 2) {
+      donutPulse.setAttribute('stroke-dasharray', `${(dashParts[0] * scale).toFixed(2)} ${(dashParts[1] * scale).toFixed(2)}`);
+      donutPulse.setAttribute('stroke-dashoffset', ((parseFloat(seg.getAttribute('stroke-dashoffset')) || 0) * scale).toFixed(2));
+    }
+    donutPulse.setAttribute('opacity', '0.6');
+    return { seg, svg };
+  }
+  function clearDonutPulse() {
+    if (donutPulse && donutPulse.parentNode) donutPulse.remove();
+    donutPulse = null;
+  }
+  // Punto medio del arco en coords SVG: dist = -dashoffset + dash/2, ángulo desde arriba (rotate -90)
+  function donutMidpoint(seg) {
+    const cx = parseFloat(seg.getAttribute('cx')) || 0;
+    const cy = parseFloat(seg.getAttribute('cy')) || 0;
+    const r = parseFloat(seg.getAttribute('r')) || 0;
+    const parts = (seg.getAttribute('stroke-dasharray') || '').trim().split(/\s+/).map(Number);
+    const dash = parts[0] || 0;
+    const off = parseFloat(seg.getAttribute('stroke-dashoffset')) || 0;
+    const startDist = -off;
+    const midDist = startDist + dash / 2;
+    const ang = -Math.PI / 2 + midDist / r;
+    return { x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) };
   }
 
   // ---------- Morph real entre gráficas ----------
@@ -533,8 +628,15 @@
     if (t.dataset.donutSlice) {
       previewCat = t.dataset.donutSlice;
       applyFocusVisual(previewCat, false);
+      // Pulso concéntrico + tooltip clavado al punto medio exacto del arco (getScreenCTM)
+      const info = updateDonutPulse(previewCat);
+      if (info) {
+        const mid = donutMidpoint(info.seg);
+        const sp = svgPointToScreen(info.svg, mid.x, mid.y);
+        showTip(tipHtmlFor(t), sp.x, sp.y, info.seg.getAttribute('stroke'));
+      }
     }
-    if (t.dataset.tipLabel !== undefined || t.dataset.tipTitle !== undefined || t.dataset.donutLabel !== undefined) {
+    if (t.dataset.donutSlice === undefined && (t.dataset.tipLabel !== undefined || t.dataset.tipTitle !== undefined)) {
       showTip(tipHtmlFor(t), e.clientX, e.clientY);
     }
   }
@@ -553,6 +655,7 @@
     if (e.relatedTarget && t.contains(e.relatedTarget)) return;
     if (t.dataset.donutSlice) {
       previewCat = null;
+      clearDonutPulse();
       const panel = document.querySelector('[data-cat-focus-panel]');
       if (panel) {
         const active = document.querySelector('.donut-legend-row.is-active, .donut-seg.is-active');
@@ -576,11 +679,11 @@
     document.addEventListener('mouseout', onOut, true);
     document.addEventListener('mousemove', onMove, true);
     // Ocultar limpio en scroll, cambio de pestaña o Escape
-    window.addEventListener('scroll', () => { hideTip(); clearHit(); }, { passive: true, capture: true });
+    window.addEventListener('scroll', () => { hideTip(); clearHit(); clearDonutPulse(); }, { passive: true, capture: true });
     document.addEventListener('click', e => {
-      if (e.target.closest && e.target.closest('[data-tab]')) { hideTip(); clearHit(); }
+      if (e.target.closest && e.target.closest('[data-tab]')) { hideTip(); clearHit(); clearDonutPulse(); }
     }, true);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideTip(); clearHit(); } }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideTip(); clearHit(); clearDonutPulse(); } }, true);
     scan(document);
   }
 

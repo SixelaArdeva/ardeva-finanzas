@@ -721,6 +721,26 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
 }
 #ardeva-chart-tooltip.tip-below { transform: translateY(-6px) scale(0.96); }
 #ardeva-chart-tooltip.tip-below.tip-on { transform: translateY(0) scale(1); }
+#ardeva-chart-tooltip .tip-accent-line {
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tip-accent, #10B981);
+  opacity: 0.85;
+  margin-bottom: 5px;
+}
+#ardeva-chart-tooltip .tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#ardeva-chart-tooltip .tip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tip-accent, #10B981);
+  box-shadow: 0 0 6px var(--tip-accent, #10B981);
+  flex: none;
+}
 #ardeva-chart-tooltip .tip-title {
   font-weight: 800;
   font-size: 12.5px;
@@ -760,8 +780,8 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
   left: var(--arrow-x, 50%);
   width: 8px; height: 8px;
   background: #FAF9F5;
-  border-right: 1px solid rgba(216,212,201,0.95);
-  border-bottom: 1px solid rgba(216,212,201,0.95);
+  border-right: 1px solid var(--tip-accent, rgba(216,212,201,0.95));
+  border-bottom: 1px solid var(--tip-accent, rgba(216,212,201,0.95));
   transform: translateX(-50%) rotate(45deg);
 }
 #ardeva-chart-tooltip.tip-below::after {
@@ -769,8 +789,8 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
   top: -4px;
   border-right: none;
   border-bottom: none;
-  border-left: 1px solid rgba(216,212,201,0.95);
-  border-top: 1px solid rgba(216,212,201,0.95);
+  border-left: 1px solid var(--tip-accent, rgba(216,212,201,0.95));
+  border-top: 1px solid var(--tip-accent, rgba(216,212,201,0.95));
 }
 .dark #ardeva-chart-tooltip {
   background: #161B22;
@@ -784,10 +804,37 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
 .dark #ardeva-chart-tooltip .tip-delta-neg { color: #FB7185; }
 .dark #ardeva-chart-tooltip::after {
   background: #161B22;
-  border-color: rgba(148,163,184,0.22);
+  border-color: var(--tip-accent, rgba(148,163,184,0.22));
 }
 .dark #ardeva-chart-tooltip.tip-below::after {
-  border-color: rgba(148,163,184,0.22);
+  border-color: var(--tip-accent, rgba(148,163,184,0.22));
+}
+
+/* ===== ARDEVA · V6.3 — Pálpito en Barras y Dona ===== */
+/* Aura pulsante detrás de la barra activa (expandida 3px, nunca bajo $0) */
+.summary-bar-pulse {
+  pointer-events: none;
+  animation: ardevaBarPulse 1.4s ease-in-out infinite;
+}
+@keyframes ardevaBarPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.16; }
+}
+/* Hermanas atenuadas para que la barra activa destaque */
+[data-chart-svg] .chart-bar-rect {
+  transition: opacity 200ms ease, transform 180ms cubic-bezier(0.34,1.56,0.64,1), filter 180ms ease;
+}
+[data-chart-svg] .chart-bar-rect.is-dim {
+  opacity: 0.44;
+}
+/* Arco de pulso concéntrico exterior en la dona (mismo color y dash del segmento) */
+.donut-pulse-arc {
+  pointer-events: none;
+  animation: ardevaDonutPulse 1.5s ease-in-out infinite;
+}
+@keyframes ardevaDonutPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.18; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -803,6 +850,8 @@ body.reduced-motion .donut-seg, body.reduced-motion .donut-legend-row,
 body.reduced-motion .cat-focus-panel, body.reduced-motion .cat-focus-panel .panel-inner,
 body.reduced-motion .cat-focus-panel .space-y-1\.5 > div, body.reduced-motion #ardeva-chart-morph,
 body.reduced-motion #ardeva-chart-tooltip,
+body.reduced-motion .summary-bar-pulse,
+body.reduced-motion .donut-pulse-arc,
 body.reduced-motion .chart-enter .chart-bar-rect,
 body.reduced-motion .chart-enter .chart-line-dot {
   animation-duration: 0.01ms !important;

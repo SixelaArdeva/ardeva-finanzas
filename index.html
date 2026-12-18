@@ -1902,7 +1902,9 @@
           const prev = i > 0 ? arr[i - 1].value : null;
           const delta = prev != null ? e.value - prev : null;
           const deltaTxt = delta != null ? `${delta >= 0 ? '+' : ''}${formatCLP(delta)} vs ${unitPrev}` : '';
-          const deltaCls = delta != null ? (delta >= 0 ? 'tip-delta-pos' : 'tip-delta-neg') : '';
+          // Semántica: en Gastos, gastar MÁS es negativo (rosa) y gastar MENOS es positivo (esmeralda)
+          const isExpense = ui.summaryType === 'expense';
+          const deltaCls = delta != null ? ((delta >= 0) === isExpense ? 'tip-delta-neg' : 'tip-delta-pos') : '';
           return `data-idx="${i}"
             data-tip-title="${esc(e.title)}"
             data-tip-kind="${esc(e.kind)}"
