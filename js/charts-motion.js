@@ -25,29 +25,118 @@
     }
     return tip;
   }
-  function showTip(html, x, y) {
+  // Ancla = punto exacto en coords de pantalla; la flecha (--arrow-x) apunta siempre a él
+  function showTip(html, ax, ay) {
     const t = ensureTip();
     t.innerHTML = html;
     t.classList.add('tip-on');
+    t.classList.remove('tip-below');
     const r = t.getBoundingClientRect();
-    let tx = x + 14, ty = y - r.height - 10;
-    if (tx + r.width > innerWidth - 8) tx = x - r.width - 14;
-    if (ty < 8) ty = y + 18;
-    t.style.left = tx + 'px';
-    t.style.top = ty + 'px';
+    const w = r.width, h = r.height;
+    let top = ay - h - 14;
+    let below = false;
+    if (top < 8) { top = ay + 16; below = true; }
+    if (top + h > innerHeight - 8) top = Math.max(8, innerHeight - h - 8);
+    let left = Math.max(12, Math.min(ax - w / 2, innerWidth - w - 12));
+    t.style.left = left + 'px';
+    t.style.top = top + 'px';
+    t.style.setProperty('--arrow-x', Math.max(10, Math.min(ax - left, w - 10)) + 'px');
+    t.classList.toggle('tip-below', below);
   }
-  function hideTip() { if (tip) tip.classList.remove('tip-on'); }
+  function hideTip() { if (tip) tip.classList.remove('tip-on', 'tip-below'); }
 
+  // HTML estructurado: nuevo formato data-tip-* o fallback legado
   function tipHtmlFor(el) {
-    const label = el.dataset.tipLabel || el.dataset.donutLabel || '';
-    const value = el.dataset.tipValue || el.dataset.donutAmount || '';
-    const pct = el.dataset.donutPct || '';
-    const count = el.dataset.tipCount || el.dataset.donutCount || '';
-    const prev = el.dataset.tipPrev || '';
-    let h = `<div style="font-weight:800">${label}</div><div>${value}${pct ? ' · ' + pct : ''}</div>`;
-    if (count) h += `<div style="opacity:.75">${count} mov.</div>`;
-    if (prev) h += `<div style="opacity:.75;margin-top:2px">vs anterior: ${prev}</div>`;
+    const d = el.dataset || {};
+    if (d.tipTitle !== undefined || d.tipKind !== undefined || d.tipAmount !== undefined) {
+      let h = '';
+      if (d.tipTitle) h += `<div class="tip-title">${d.tipTitle}</div>`;
+      if (d.tipKind) h += `<div class="tip-kind">${d.tipKind}</div>`;
+      if (d.tipAmount) h += `<div class="tip-amount">${d.tipAmount}</div>`;
+      if (d.tipCount) h += `<div class="tip-count">${d.tipCount}</div>`;
+      if (d.tipDelta) h += `<div class="tip-delta ${d.tipDeltaCls || ''}">${d.tipDelta}</div>`;
+      if (h) return h;
+    }
+    const label = d.tipLabel || d.donutLabel || '';
+    const value = d.tipValue || d.donutAmount || '';
+    const pct = d.donutPct || '';
+    const count = d.tipCount || d.donutCount || '';
+    const prev = d.tipPrev || '';
+    let h = `<div class="tip-title">${label}</div><div class="tip-amount">${value}${pct ? ' · ' + pct : ''}</div>`;
+    if (count) h += `<div class="tip-count">${count} mov.</div>`;
+    if (prev) h += `<div class="tip-delta tip-delta-pos">vs anterior: ${prev}</div>`;
     return h;
+  }
+
+  // Convierte coords del viewBox SVG a píxeles de pantalla (sin depender de transforms)
+  function svgPointToScreen(svg, x, y) {
+    const r = svg.getBoundingClientRect();
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const hasVb = vb && vb.width > 0;
+    const scaleX = r.width / (hasVb ? vb.width : r.width);
+    const scaleY = r.height / (hasVb ? vb.height : r.height);
+    return {
+      x: r.left + ((x || 0) - (hasVb ? vb.x : 0)) * scaleX,
+      y: r.top + ((y || 0) - (hasVb ? vb.y : 0)) * scaleY
+    };
+  }
+
+  // ---------- Hitboxes de columna: highlight + guía + halo + tooltip anclado ----------
+  let activeHit = null;
+  let haloEl = null;
+  function clearHit() {
+    if (activeHit) {
+      const svg = activeHit.svg;
+      svg.querySelectorAll('.is-lit').forEach(el => el.classList.remove('is-lit'));
+      const guide = svg.querySelector('.summary-hover-guide');
+      if (guide) guide.classList.remove('is-on');
+    }
+    if (haloEl && haloEl.parentNode) haloEl.remove();
+    haloEl = null;
+    activeHit = null;
+  }
+  function applyHit(col) {
+    const svg = col.closest('svg');
+    if (!svg) return;
+    const idx = col.dataset.idx;
+    clearHit();
+    activeHit = { svg, col, idx };
+
+    // Resaltar SOLO la barra/punto de esa columna
+    const target = svg.querySelector(`.chart-bar-rect[data-idx="${idx}"], .chart-line-dot[data-idx="${idx}"]`);
+    if (target) target.classList.add('is-lit');
+
+    // Guía vertical en x_i exacto
+    const gx = parseFloat(col.dataset.tipX);
+    const guide = svg.querySelector('.summary-hover-guide');
+    if (guide && !isNaN(gx)) {
+      guide.setAttribute('x1', gx.toFixed(1));
+      guide.setAttribute('x2', gx.toFixed(1));
+      guide.classList.add('is-on');
+    }
+
+    // Halo concéntrico para puntos de línea (coords SVG exactas → 0px deriva)
+    const mode = svg.dataset.chartSvg;
+    if (mode === 'line') {
+      const dot = svg.querySelector(`.chart-line-dot[data-idx="${idx}"]`);
+      if (dot) {
+        haloEl = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        haloEl.setAttribute('class', 'summary-dot-halo');
+        haloEl.setAttribute('cx', dot.getAttribute('cx'));
+        haloEl.setAttribute('cy', dot.getAttribute('cy'));
+        haloEl.setAttribute('r', '9');
+        haloEl.setAttribute('stroke', dot.getAttribute('stroke') || '#10B981');
+        haloEl.style.transformBox = 'fill-box';
+        haloEl.style.transformOrigin = 'center';
+        svg.appendChild(haloEl);
+      }
+    }
+
+    // Tooltip anclado al punto/dato exacto (coords viewBox → pantalla)
+    const ax = parseFloat(col.dataset.tipX);
+    const ay = parseFloat(col.dataset.tipY);
+    const pt = svgPointToScreen(svg, isNaN(ax) ? 0 : ax, isNaN(ay) ? 0 : ay);
+    showTip(tipHtmlFor(col), pt.x, pt.y);
   }
 
   // ---------- Dona: secuencial con leyenda sincronizada ----------
@@ -282,19 +371,31 @@
 
   // ---------- Delegación ----------
   function onOver(e) {
-    const t = e.target.closest('[data-donut-slice], [data-tip-label]');
+    // 1) Hitbox de columna de tendencia: highlight + guía + tooltip anclado al dato
+    const hit = e.target.closest && e.target.closest('.summary-hit-col');
+    if (hit) { applyHit(hit); return; }
+
+    const t = e.target.closest && e.target.closest('[data-tip-title], [data-tip-label], [data-donut-slice]');
     if (!t) return;
     if (t.dataset.donutSlice) {
       previewCat = t.dataset.donutSlice;
       applyFocusVisual(previewCat, false);
     }
-    if (t.dataset.tipLabel !== undefined) {
-      t.classList.add('tip-hot');
+    if (t.dataset.tipLabel !== undefined || t.dataset.tipTitle !== undefined || t.dataset.donutLabel !== undefined) {
       showTip(tipHtmlFor(t), e.clientX, e.clientY);
     }
   }
   function onOut(e) {
-    const t = e.target.closest('[data-donut-slice], [data-tip-label]');
+    // Salida de hitbox: si el puntero entra a otra columna del mismo SVG, applyHit se encarga
+    const hit = e.target.closest && e.target.closest('.summary-hit-col');
+    if (hit) {
+      const rel = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.summary-hit-col');
+      if (rel && rel.closest('svg') === hit.closest('svg')) return;
+      clearHit();
+      hideTip();
+      return;
+    }
+    const t = e.target.closest && e.target.closest('[data-tip-title], [data-tip-label], [data-donut-slice]');
     if (!t) return;
     if (e.relatedTarget && t.contains(e.relatedTarget)) return;
     if (t.dataset.donutSlice) {
@@ -307,20 +408,26 @@
         applyFocusVisual(null, false);
       }
     }
-    if (t.dataset.tipLabel !== undefined) {
-      t.classList.remove('tip-hot');
-      hideTip();
-    }
+    hideTip();
   }
   function onMove(e) {
-    const t = e.target.closest('[data-tip-label]');
-    if (t && tip && tip.classList.contains('tip-on')) showTip(tipHtmlFor(t), e.clientX, e.clientY);
+    // Tooltip sigue al cursor SOLO en elementos genéricos (nunca en hitcols ya ancladas al dato)
+    const t = e.target.closest && e.target.closest('[data-tip-title], [data-tip-label]');
+    if (t && !t.classList.contains('summary-hit-col') && tip && tip.classList.contains('tip-on')) {
+      showTip(tipHtmlFor(t), e.clientX, e.clientY);
+    }
   }
 
   function init() {
     document.addEventListener('mouseover', onOver, true);
     document.addEventListener('mouseout', onOut, true);
     document.addEventListener('mousemove', onMove, true);
+    // Ocultar limpio en scroll, cambio de pestaña o Escape
+    window.addEventListener('scroll', () => { hideTip(); clearHit(); }, { passive: true, capture: true });
+    document.addEventListener('click', e => {
+      if (e.target.closest && e.target.closest('[data-tab]')) { hideTip(); clearHit(); }
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideTip(); clearHit(); } }, true);
     scan(document);
   }
 

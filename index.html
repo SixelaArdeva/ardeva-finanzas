@@ -1660,11 +1660,15 @@
           const expY = padT + plotH - expH;
           return `
             <g>
-              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx - barW - 1.5}" y="${incY}" width="${barW}" height="${incH}" rx="4" fill="#059669" opacity="${item.isSelected ? '1' : '0.68'}">
-                <title>${item.label}: Ingresos ${formatCLP(item.income)}</title>
+              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx - barW - 1.5}" y="${incY}" width="${barW}" height="${incH}" rx="4" fill="#059669" opacity="${item.isSelected ? '1' : '0.68'}"
+                data-tip-title="${esc(MONTHS_ES[item.month] || item.label)} ${item.year}"
+                data-tip-kind="Ingresos del mes"
+                data-tip-amount="${esc(formatCLP(item.income, { suffix: true }))}">
               </rect>
-              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx + 1.5}" y="${expY}" width="${barW}" height="${expH}" rx="4" fill="#e11d48" opacity="${item.isSelected ? '1' : '0.68'}">
-                <title>${item.label}: Gastos ${formatCLP(item.expense)}</title>
+              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx + 1.5}" y="${expY}" width="${barW}" height="${expH}" rx="4" fill="#e11d48" opacity="${item.isSelected ? '1' : '0.68'}"
+                data-tip-title="${esc(MONTHS_ES[item.month] || item.label)} ${item.year}"
+                data-tip-kind="Gastos del mes"
+                data-tip-amount="${esc(formatCLP(item.expense, { suffix: true }))}">
               </rect>
               <text x="${cx}" y="${h - 6}" text-anchor="middle" font-size="9.5" font-weight="${item.isSelected ? '700' : '500'}" fill="currentColor" opacity="${item.isSelected ? '0.95' : '0.55'}">${item.label}</text>
             </g>
@@ -1736,6 +1740,12 @@
             ${areaPath ? `<g class="chart-area-clip"><path class="chart-area-fill" d="${areaPath}" fill="url(#budgetFillGrad)" /></g>` : ''}
             ${budgetLine}
             ${curve.points.length > 1 ? `<polyline class="chart-line-poly" points="${linePts}" fill="none" stroke="${accent.hex}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+            ${curve.points.length > 0 ? `<polyline points="${linePts} ${lastX.toFixed(1)},${(padT + plotH).toFixed(1)}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke"
+              data-tip-title="Gasto acumulado · ${MONTHS_ES[ui.viewMonth]} ${ui.viewYear}"
+              data-tip-kind="Al día ${lastPt.day} de ${curve.totalDays}"
+              data-tip-amount="${esc(formatCLP(lastPt.value, { suffix: true }))}"
+              data-tip-count="${curve.points.length} ${curve.points.length === 1 ? 'día con gasto' : 'días con gasto'}"
+              data-tip-delta="${curve.isCurrentMonth && budget > 0 ? (lastPt.value > budget ? `Pasado por ${formatCLP(lastPt.value - budget)}` : `Quedan ${formatCLP(budget - lastPt.value)}`) : ''}">` : ''}
             ${curve.isCurrentMonth && lastPt.day < curve.totalDays ? `<line x1="${lastX.toFixed(1)}" y1="${lastY.toFixed(1)}" x2="${endX.toFixed(1)}" y2="${projY.toFixed(1)}" stroke="${accent.hex}" stroke-width="2" stroke-dasharray="4 4" opacity="0.7" />` : ''}
             <circle class="chart-end-dot" cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="4.5" fill="#FAF9F5" stroke="${accent.hex}" stroke-width="2.5" />
             ${xLabels}
@@ -1839,18 +1849,27 @@
           byBucket.set(key, prev);
         });
 
+        const kindBase = ui.summaryType === 'income' ? 'Ingreso' : (ui.summaryType === 'savings' ? 'Ahorro' : 'Gasto');
+        const unit = useMonthBucket ? 'del mes' : 'del día';
+        const unitPrev = useMonthBucket ? 'mes anterior' : 'día anterior';
         const entries = Array.from(byBucket.entries())
           .sort((a, b) => a[0].localeCompare(b[0]))
           .slice(-12)
           .map(([k, v]) => {
             let label = k;
+            let title = k;
             if (useMonthBucket) {
               const parts = k.split('-').map(Number);
               label = parts[1] ? `${MONTHS_SHORT[parts[1] - 1]} ${String(parts[0]).slice(2)}` : k;
+              title = parts[1] ? `${MONTHS_ES[parts[1] - 1]} ${parts[0]}` : k;
             } else {
+              const dd = Number(k.slice(8, 10));
+              const mm = Number(k.slice(5, 7));
               label = k.slice(8, 10);
+              title = `${dd} de ${MONTHS_ES[mm - 1] || ''}`.trim();
             }
-            return { key: k, label, value: v.sum, count: v.count };
+            const countText = v.count === 0 ? 'Sin movimientos' : `${v.count} ${v.count === 1 ? 'movimiento' : 'movimientos'}`;
+            return { key: k, label, title, value: v.sum, count: v.count, countText, kind: `${kindBase} ${unit}` };
           });
 
         const w = 440;
@@ -1872,7 +1891,25 @@
           `;
         }).join('');
 
+        // Metadatos de tooltip por punto (delta vs punto anterior, formato ES-Cl)
+        const tipAttrs = (e, i, arr, ax, ay) => {
+          const prev = i > 0 ? arr[i - 1].value : null;
+          const delta = prev != null ? e.value - prev : null;
+          const deltaTxt = delta != null ? `${delta >= 0 ? '+' : ''}${formatCLP(delta)} vs ${unitPrev}` : '';
+          const deltaCls = delta != null ? (delta >= 0 ? 'tip-delta-pos' : 'tip-delta-neg') : '';
+          return `data-idx="${i}"
+            data-tip-title="${esc(e.title)}"
+            data-tip-kind="${esc(e.kind)}"
+            data-tip-amount="${esc(formatCLP(e.value, { suffix: true }))}"
+            data-tip-count="${esc(e.countText)}"
+            data-tip-delta="${esc(deltaTxt)}"
+            data-tip-delta-cls="${deltaCls}"
+            data-tip-x="${ax.toFixed(1)}"
+            data-tip-y="${ay.toFixed(1)}"`;
+        };
+
         let geom = '';
+        let hitCols = '';
         if (mode === 'bar') {
           const step = plotW / entries.length;
           const bw = Math.min(26, step * 0.58);
@@ -1880,14 +1917,13 @@
             const x = padL + step * i + (step - bw) / 2;
             const bh = Math.max(3, (e.value / maxVal) * plotH);
             const y = padT + plotH - bh;
-            const prev = i > 0 ? entries[i - 1].value : null;
-            const delta = prev != null ? e.value - prev : null;
+            const ax = x + bw / 2;
+            const ay = y;
+            hitCols += `
+              <rect class="summary-hit-col" x="${(padL + step * i).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${plotH}" ${tipAttrs(e, i, entries, ax, ay)} />
+            `;
             return `
-              <rect class="chart-bar-rect" style="--bar-i:${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" opacity="0.88"
-                data-tip-label="${esc(e.label)}"
-                data-tip-value="${esc(formatCLP(e.value))}"
-                data-tip-count="${e.count}"
-                data-tip-prev="${delta != null ? (delta >= 0 ? '+' : '') + esc(formatCLP(delta)) : ''}">
+              <rect class="chart-bar-rect" style="--bar-i:${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" opacity="0.88" data-idx="${i}">
               </rect>
               <text x="${(x + bw / 2).toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.6">${e.label}</text>
             `;
@@ -1901,25 +1937,25 @@
           const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
           geom = `
             ${pts.length > 1 ? `<polyline class="chart-line-poly" points="${poly}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
-            ${pts.map((p, pi) => {
-              const prev = pi > 0 ? pts[pi - 1].value : null;
-              const delta = prev != null ? p.value - prev : null;
-              return `
-              <circle class="chart-line-dot" style="--dot-i:${pi}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#FAF9F5" stroke="${color}" stroke-width="2.2"
-                data-tip-label="${esc(p.label)}"
-                data-tip-value="${esc(formatCLP(p.value))}"
-                data-tip-count="${p.count}"
-                data-tip-prev="${delta != null ? (delta >= 0 ? '+' : '') + esc(formatCLP(delta)) : ''}">
+            ${pts.map((p, pi) => `
+              <circle class="chart-line-dot" style="--dot-i:${pi}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#FAF9F5" stroke="${color}" stroke-width="2.2" data-idx="${pi}">
               </circle>
               <text x="${p.x.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.6">${p.label}</text>
-            `;}).join('')}
+            `).join('')}
           `;
+          // Columnas de hit de ancho completo (incluye puntos bajos/$0)
+          const colW = entries.length === 1 ? plotW : plotW / (entries.length - 1);
+          hitCols = pts.map((p, pi) => `
+              <rect class="summary-hit-col" x="${(p.x - colW / 2).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${plotH}" ${tipAttrs(p, pi, pts, p.x, p.y)} />
+            `).join('');
         }
 
         return `
           <svg viewBox="0 0 ${w} ${h}" class="w-full h-44 text-paper-700 dark:text-slate-300" data-chart-svg="${mode}" role="img" aria-label="Tendencia del período">
             ${yGrid}
             ${geom}
+            <line class="summary-hover-guide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" />
+            ${hitCols}
           </svg>
         `;
       }
@@ -1953,7 +1989,13 @@
         const wavePathA = 'M 0 0 Q 50 -12 100 0 T 200 0 Q 250 -12 300 0 T 400 0 L 400 260 L 0 260 Z';
         const wavePathB = 'M 0 0 Q 50 12 100 0 T 200 0 Q 250 12 300 0 T 400 0 L 400 260 L 0 260 Z';
         return `
-          <div class="relative w-44 h-44 mx-auto flex items-center justify-center ${stateCls}">
+          <div class="relative w-44 h-44 mx-auto flex items-center justify-center ${stateCls}"
+            data-tip-title="Presupuesto mensual"
+            data-tip-kind="Gasto acumulado del mes"
+            data-tip-amount="${esc(formatCLP(spent, { suffix: true }))}${budget > 0 ? ` de ${formatCLP(budget)}` : ''}"
+            data-tip-count="${Math.round(rawPct)}% consumido"
+            data-tip-delta="${budget > 0 ? (spent > budget ? `Pasado por ${formatCLP(spent - budget)}` : `Quedan ${formatCLP(budget - spent)}`) : ''}"
+            data-tip-delta-cls="${spent > budget ? 'tip-delta-neg' : 'tip-delta-pos'}">
             <svg viewBox="0 0 200 200" class="w-full h-full budget-sphere-svg" role="img" aria-label="Progreso de presupuesto">
               <defs>
                 <clipPath id="budget-tank-clip"><circle cx="100" cy="100" r="88" /></clipPath>
@@ -2786,8 +2828,15 @@
           const limit = Number(cat.budgetLimit) || 0;
           const pct = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0;
           const over = limit > 0 && spent > limit;
+          const catDelta = limit > 0 ? (over ? `Pasado por ${formatCLP(spent - limit)}` : `Quedan ${formatCLP(limit - spent)}`) : '';
           return `
-            <div class="px-4 py-3.5 flex items-center justify-between gap-3">
+            <div class="px-4 py-3.5 flex items-center justify-between gap-3"
+              data-tip-title="${esc(cat.name)}"
+              data-tip-kind="Gasto del mes"
+              data-tip-amount="${esc(limit > 0 ? `${formatCLP(spent)} / ${formatCLP(limit)}` : formatCLP(spent))}"
+              data-tip-count="${esc(limit > 0 ? `${pct}% consumido` : 'Sin límite mensual definido')}"
+              data-tip-delta="${esc(catDelta)}"
+              data-tip-delta-cls="${over ? 'tip-delta-neg' : 'tip-delta-pos'}">
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:${cat.color}1c">${esc(cat.icon)}</div>
                 <div class="min-w-0 flex-1">

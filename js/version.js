@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 6,
-    fix: 0,
-    tag: 'v6.0',
-    shortTag: 'v6.0',
+    fix: 1,
+    tag: 'v6 · fix 6.1',
+    shortTag: 'v6.1',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v6 · fix 6.1', summary: 'Fix saltos de transform-origin en puntos/barras SVG, hitboxes de columna completa para puntos bajos, flecha de tooltip pixel-perfect y tema oscuro/claro unificado.' },
       { ver: 'v6.0', summary: 'Major Update de Identidad y Animaciones: wordmark SVG ΛRDEVΛ unificado, ícono prisma, cortinillas rediseñadas (tarjeta única, vuelo al gráfico real, barras→línea SVG, engranaje en Metas y Configuración), odómetro mecánico y visor Satisfactory.' },
       { ver: 'v5 · fix 5.14', summary: 'Intros exactas por pestaña: tarjeta única que se agrieta en deudas, dona que vuela al gráfico vivo, barras que aplanan a línea SVG y engranaje en Metas y Configuración.' },
       { ver: 'v5 · fix 5.13', summary: 'Wordmark SVG ΛRDEVΛ monocromo de geometría exacta, icono prisma unificado en toda la app y splash cinematográfico coherente.' },

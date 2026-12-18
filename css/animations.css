@@ -647,68 +647,147 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
   to { transform: scale(1); }
 }
 
-/* Barras hover */
-[data-chart-svg] .chart-bar-rect:hover,
-[data-chart-svg] .chart-bar-rect.tip-hot {
-  transform: scaleY(1.06);
-  filter: brightness(1.18);
+/* Barras hover — transform-box obligatorio: escala SOLO desde la base, jamás bajo la línea $0 */
+[data-chart-svg] .chart-bar-rect {
+  transform-box: fill-box;
+  transform-origin: center bottom;
 }
-/* Puntos de línea hover */
+[data-chart-svg] .chart-bar-rect:hover,
+[data-chart-svg] .chart-bar-rect.is-lit {
+  transform: scaleY(1.05);
+  filter: brightness(1.2) drop-shadow(0 -3px 5px rgba(0,0,0,0.28));
+}
+/* Puntos de línea hover — fill-box: el scale es concéntrico en (cx,cy), 0px de deriva */
 [data-chart-svg] .chart-line-dot {
+  transform-box: fill-box;
   transform-origin: center;
   transition: transform 180ms cubic-bezier(0.34,1.56,0.64,1), opacity 180ms ease;
 }
 [data-chart-svg] .chart-line-dot:hover,
-[data-chart-svg] .chart-line-dot.tip-hot {
-  transform: scale(1.7);
+[data-chart-svg] .chart-line-dot.is-lit {
+  transform: scale(1.35);
 }
-[data-chart-svg] .chart-line-dot.tip-hot::after {
-  content: '';
-  position: absolute; inset: -7px; border-radius: 50%;
-  border: 2px solid currentColor; opacity: 0.5;
-  animation: ardevaHalo 600ms ease-out infinite;
+/* Halo concéntrico del punto activo (insertado por JS en coords SVG exactas) */
+.summary-dot-halo {
+  fill: none;
+  stroke-width: 1.6;
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ardevaHalo 900ms ease-out infinite;
 }
 @keyframes ardevaHalo {
-  from { transform: scale(0.6); opacity: 0.6; }
-  to { transform: scale(1.5); opacity: 0; }
+  from { transform: scale(0.7); opacity: 0.6; }
+  to { transform: scale(1.6); opacity: 0; }
 }
+/* Hitboxes de columna completa + guía vertical sutil */
+.summary-hit-col {
+  fill: #000;
+  fill-opacity: 0;
+  pointer-events: all;
+  cursor: crosshair;
+}
+.summary-hover-guide {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.summary-hover-guide.is-on { opacity: 0.45; }
 
 /* Tooltip */
 #ardeva-chart-tooltip {
   position: fixed;
-  z-index: 10000;
+  z-index: 9800;
   pointer-events: none;
-  background: rgba(15,23,42,0.92);
-  color: #f8fafc;
-  padding: 8px 12px;
-  border-radius: 10px;
+  background: #FAF9F5;
+  border: 1px solid rgba(216,212,201,0.95);
+  color: #1E242B;
+  padding: 9px 13px;
+  border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.45;
   opacity: 0;
   transform: translateY(6px) scale(0.96);
   transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22,1,0.36,1);
-  max-width: 260px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+  max-width: 270px;
+  box-shadow: 0 10px 34px rgba(30,36,43,0.16);
 }
 #ardeva-chart-tooltip.tip-on {
   opacity: 1;
   transform: translateY(0) scale(1);
 }
+#ardeva-chart-tooltip.tip-below { transform: translateY(-6px) scale(0.96); }
+#ardeva-chart-tooltip.tip-below.tip-on { transform: translateY(0) scale(1); }
+#ardeva-chart-tooltip .tip-title {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #1E242B;
+}
+#ardeva-chart-tooltip .tip-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #78716C;
+  margin-top: 1px;
+}
+#ardeva-chart-tooltip .tip-amount {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+}
+#ardeva-chart-tooltip .tip-count {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-top: 2px;
+}
+#ardeva-chart-tooltip .tip-delta {
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 3px;
+}
+#ardeva-chart-tooltip .tip-delta-pos { color: #047857; }
+#ardeva-chart-tooltip .tip-delta-neg { color: #BE123C; }
+/* Flecha diamante — siempre apunta al screenX exacto vía --arrow-x */
 #ardeva-chart-tooltip::after {
   content: '';
   position: absolute;
-  bottom: -4px; left: 50%;
+  bottom: -4px;
+  left: var(--arrow-x, 50%);
   width: 8px; height: 8px;
-  background: rgba(15,23,42,0.92);
+  background: #FAF9F5;
+  border-right: 1px solid rgba(216,212,201,0.95);
+  border-bottom: 1px solid rgba(216,212,201,0.95);
   transform: translateX(-50%) rotate(45deg);
 }
-.dark #ardeva-chart-tooltip {
-  background: rgba(241,245,249,0.95);
-  color: #0f172a;
+#ardeva-chart-tooltip.tip-below::after {
+  bottom: auto;
+  top: -4px;
+  border-right: none;
+  border-bottom: none;
+  border-left: 1px solid rgba(216,212,201,0.95);
+  border-top: 1px solid rgba(216,212,201,0.95);
 }
+.dark #ardeva-chart-tooltip {
+  background: #161B22;
+  border-color: rgba(148,163,184,0.22);
+  color: #F1F5F9;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+}
+.dark #ardeva-chart-tooltip .tip-title { color: #F1F5F9; }
+.dark #ardeva-chart-tooltip .tip-kind { color: #94A3B8; }
+.dark #ardeva-chart-tooltip .tip-delta-pos { color: #34D399; }
+.dark #ardeva-chart-tooltip .tip-delta-neg { color: #FB7185; }
 .dark #ardeva-chart-tooltip::after {
-  background: rgba(241,245,249,0.95);
+  background: #161B22;
+  border-color: rgba(148,163,184,0.22);
+}
+.dark #ardeva-chart-tooltip.tip-below::after {
+  border-color: rgba(148,163,184,0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {
