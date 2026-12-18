@@ -1,11 +1,11 @@
-/* ARDEVA · charts-motion.js — Dona secuencial, foco con engrisado, tooltips y morphing (M4) */
+/* ARDEVA · charts-motion.js — Dona, tooltips y morphing sin MutationObserver */
 (function () {
   'use strict';
   const CH = window.ARDEVA_CHARTS = {};
   const reduced = () => document.body.classList.contains('reduced-motion')
     || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  // ---------- Tooltip flotante ----------
+  // ---------- Tooltip ----------
   let tip = null;
   function ensureTip() {
     if (!tip) {
@@ -40,17 +40,15 @@
     return h;
   }
 
-  // ---------- Dona: secuencial + hover preview ----------
+  // ---------- Dona ----------
   let donutSig = '';
   function initDonut(svg) {
     const slices = Array.from(svg.querySelectorAll('.donut-seg'));
     if (!slices.length) return;
     const sig = slices.map(s => s.dataset.donutSlice + ':' + s.getAttribute('stroke-dasharray')).join('|');
-    if (sig === donutSig) return; // mismo dataset: no repetir animación (p.ej. foco)
+    if (sig === donutSig) return;
     donutSig = sig;
     if (reduced()) { slices.forEach(s => s.classList.add('leg-in')); return; }
-
-    // Aparición secuencial color por color (opacity + scale elástico, stagger 90ms)
     slices.forEach((s, i) => {
       s.style.opacity = '0';
       s.style.transformBox = 'fill-box';
@@ -64,7 +62,6 @@
         setTimeout(() => { s.style.transitionDelay = ''; s.style.transition = 'stroke-width 220ms ease, opacity 220ms ease, filter 220ms ease'; }, i * 90 + 560);
       }));
     });
-    // Leyenda: leg-in siempre (sobrevive re-renders por foco); stagger solo en 1ra vez
     const rows = document.querySelectorAll('.donut-legend-row');
     rows.forEach((r, i) => {
       if (r.classList.contains('leg-in')) return;
@@ -80,7 +77,7 @@
     });
   }
 
-  // Hover preview (sin re-render): engrisa hermanos y actualiza centro
+  // ---------- Foco dona ----------
   let previewCat = null;
   function applyFocusVisual(catId, committed) {
     const svg = document.querySelector('svg[data-chart-svg="donut"]');
@@ -108,9 +105,6 @@
       svg.classList.add('has-donut-focus');
     } else {
       svg.classList.remove('has-donut-focus');
-      // restaurar centro al total
-      const totalVal = svg.querySelector('.donut-seg');
-      // El total real no está en attrs; lo leemos del primer render vía data en svg
       const tv = svg.dataset.totalValue, tp = svg.dataset.totalPct;
       if (tv !== undefined) {
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -121,7 +115,7 @@
     }
   }
 
-  // ---------- Morph entre gráficas ----------
+  // ---------- Morph ----------
   let morphClone = null;
   function transitionChart(nextId, done) {
     const svg = document.querySelector('svg[data-chart-svg]');
@@ -140,7 +134,7 @@
     setTimeout(() => { if (morphClone && morphClone.parentNode) morphClone.remove(); morphClone = null; }, 560);
   }
 
-  // ---------- Entrada de barras/línea ----------
+  // ---------- Entrada barras/línea ----------
   function initTrend(svg) {
     if (reduced()) return;
     const mode = svg.dataset.chartSvg;
@@ -151,13 +145,12 @@
     setTimeout(() => svg.classList.remove('chart-enter'), 1100);
   }
 
-  // ---------- Scan principal ( MutationObserver ) ----------
+  // ---------- Scan explícito (ya no observer) ----------
   function scan(root) {
     const scope = root || document;
     scope.querySelectorAll('svg[data-chart-svg="donut"]').forEach(initDonut);
     scope.querySelectorAll('svg[data-chart-svg="bar"], svg[data-chart-svg="line"]').forEach(initTrend);
     ensureLegend();
-    // Guardar totales del donut para restaurar preview
     const d = scope.querySelector('svg[data-chart-svg="donut"]');
     if (d && d.dataset.totalValue === undefined) {
       const tv = document.getElementById('donut-center-value');
@@ -167,7 +160,7 @@
     }
   }
 
-  // ---------- Event delegation ----------
+  // ---------- Delegación ----------
   function onOver(e) {
     const t = e.target.closest('[data-donut-slice], [data-tip-label]');
     if (!t) return;
@@ -183,14 +176,11 @@
   function onOut(e) {
     const t = e.target.closest('[data-donut-slice], [data-tip-label]');
     if (!t) return;
-    // Ignorar mouseout hacia un hijo del mismo elemento (botones con spans)
     if (e.relatedTarget && t.contains(e.relatedTarget)) return;
     if (t.dataset.donutSlice) {
       previewCat = null;
-      // Si hay foco confirmado (panel abierto), restaurar a ese; si no, limpiar
       const panel = document.querySelector('[data-cat-focus-panel]');
       if (panel) {
-        // re-aplicar foco confirmado desde el DOM server-rendered
         const active = document.querySelector('.donut-legend-row.is-active, .donut-seg.is-active');
         applyFocusVisual(active ? active.dataset.donutSlice : null, true);
       } else {
@@ -208,10 +198,6 @@
   }
 
   function init() {
-    const main = document.getElementById('main-content');
-    if (main) {
-      new MutationObserver(() => scan(main)).observe(main, { childList: true });
-    }
     document.addEventListener('mouseover', onOver, true);
     document.addEventListener('mouseout', onOut, true);
     document.addEventListener('mousemove', onMove, true);

@@ -3713,6 +3713,9 @@
         else if (ui.activeTab === 'resumen') main.innerHTML = renderResumenTab();
         else if (ui.activeTab === 'presupuesto') main.innerHTML = renderPresupuestoTab();
         else if (ui.activeTab === 'metas') main.innerHTML = renderMetasTab();
+        // Hooks explícitos (sin MutationObserver)
+        if (window.ARDEVA_SELECT) window.ARDEVA_SELECT.enhance(main);
+        if (window.ARDEVA_CHARTS) window.ARDEVA_CHARTS.scan(main);
       }
 
       // -----------------------------------------------------------------------
@@ -3727,12 +3730,19 @@
         card.innerHTML = html;
         root.classList.remove('hidden');
         root.classList.add('flex');
+        // Hook explícito: enhance selects dentro del modal
+        if (window.ARDEVA_SELECT) window.ARDEVA_SELECT.enhance(card);
       }
 
+      // Timer global para cancelar animaciones pendientes de modal (blindaje anti-freeze)
+      let modalCloseTimer = null;
+
       function closeModal() {
+        if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
         const root = document.getElementById('modal-root');
         root.classList.add('hidden');
         root.classList.remove('flex');
+        if (window.ARDEVA_SELECT) window.ARDEVA_SELECT.closeAll();
       }
 
       // MODAL: Asistente de Importación Inteligente de Cartolas Bancarias

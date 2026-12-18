@@ -1,4 +1,4 @@
-/* ARDEVA · UI-1 — Select personalizado (drop-in enhancer, sin tocar <select> originales) */
+/* ARDEVA · UI-1 — Select personalizado (determinístico, sin MutationObserver) */
 (function () {
   'use strict';
 
@@ -22,7 +22,7 @@
   applyAccent();
   window.addEventListener('storage', applyAccent);
 
-  let openMenu = null; // { select, trigger, menu, opts }
+  let openMenu = null; // { select, trigger, menu }
 
   function selectedText(select) {
     const opt = select.options[select.selectedIndex];
@@ -158,11 +158,16 @@
     if (label) label.textContent = selectedText(select);
   }
 
-  function enhance(select) {
-    if (select.dataset.nativeSelect !== undefined) return;
-    select.dataset.nativeSelect = '1';
-
-    // Ocultar el <select> original sin sacarlo del DOM
+  function enhanceSelect(select) {
+    if (select.dataset.ardevaEnhanced === '1') {
+      // Ya existe trigger: solo sincronizar si cambió el valor externamente
+      const trigger = select.nextElementSibling;
+      if (trigger && trigger.classList.contains('ardeva-select-trigger')) {
+        syncTriggerText(select, trigger);
+      }
+      return;
+    }
+    select.dataset.ardevaEnhanced = '1';
     select.classList.add('ardeva-native-hidden');
     select.setAttribute('aria-hidden', 'true');
     select.tabIndex = -1;
@@ -172,8 +177,6 @@
     trigger.className = 'ardeva-select-trigger';
     trigger.innerHTML = `<span class="ardeva-select-label"></span><svg class="ardeva-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8l4 4 4-4"/></svg>`;
     syncTriggerText(select, trigger);
-
-    // Insertar el trigger justo después del select (mismo contenedor/flujo)
     select.insertAdjacentElement('afterend', trigger);
 
     trigger.addEventListener('click', e => {
@@ -183,45 +186,25 @@
       openMenuFor(select, trigger);
     });
 
-    // Mantener el texto del trigger sincronizado con cambios externos
     select.addEventListener('change', () => syncTriggerText(select, trigger));
     select.addEventListener('input', () => syncTriggerText(select, trigger));
-
-    // Observar si las <option> cambian dinámicamente
-    const optObserver = new MutationObserver(() => syncTriggerText(select, trigger));
-    optObserver.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['value', 'selected'] });
   }
 
-  // Escaneo inicial + MutationObserver global
-  function scan(root) {
-    (root || document).querySelectorAll('select:not([data-native-select])').forEach(enhance);
-    if (root && root.tagName === 'SELECT' && !root.dataset.nativeSelect) enhance(root);
-  }
-  scan(document);
-
-  let rafId = 0;
-  let isScanning = false;
-  const mo = new MutationObserver(mutations => {
-    // Ignorar mutaciones generadas por este script (elementos con clase ardeva-select-*)
-    for (const m of mutations) {
-      for (const n of m.addedNodes) {
-        if (n instanceof HTMLElement && (n.matches?.('.ardeva-select-*') || n.closest?.('.ardeva-select-*'))) return;
-      }
+  // API pública: enhance(scope) closeAll()
+  window.ARDEVA_SELECT = {
+    enhance(root) {
+      (root || document).querySelectorAll('select:not([data-ardeva-enhanced])').forEach(enhanceSelect);
+      if (root && root.tagName === 'SELECT' && !root.dataset.ardevaEnhanced) enhanceSelect(root);
+    },
+    closeAll() {
+      closeMenu(false);
     }
-    if (isScanning) return;
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      isScanning = true;
-      try { scan(document); } finally { isScanning = false; }
-    });
-  });
-  mo.observe(document.body, { childList: true, subtree: true });
+  };
 
-  // Respaldo: rescan ligero periódico por si algún render escapa al observer
-  setInterval(() => scan(document), 1200);
+  // Escaneo inicial
+  window.ARDEVA_SELECT.enhance(document);
 
-  // Cierre global: click fuera, resize, scroll de contenedores (no el menú)
+  // Cierre global: click fuera, resize, scroll
   document.addEventListener('click', e => {
     if (!openMenu) return;
     if (openMenu.menu.contains(e.target) || openMenu.trigger.contains(e.target)) return;
@@ -233,7 +216,7 @@
     closeMenu(false);
   }, true);
 
-  // Escape en captura: cierra SOLO el menú, no el modal padre
+  // Escape
   document.addEventListener('keydown', e => {
     if (!openMenu) return;
     if (e.key === 'Escape') {
@@ -243,7 +226,7 @@
     }
   }, true);
 
-  // Re-aplicar acento cuando cambie el tema (por si settings.accent cambia sin recargar)
+  // Acento
   const accentPoll = setInterval(applyAccent, 4000);
   window.addEventListener('pagehide', () => clearInterval(accentPoll));
 })();
