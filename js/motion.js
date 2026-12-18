@@ -15,30 +15,31 @@
     if (reduced()) return;
     const splash = document.createElement('div');
     splash.id = 'ardeva-splash';
-    splash.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background-color:#F2F0EA;transition:opacity 340ms ease';
+    splash.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background-color:#F2F0EA;transition:opacity 320ms ease;';
     if (document.documentElement.classList.contains('dark')) splash.style.backgroundColor = '#0D1014';
     splash.innerHTML = `
-      <div style="font-size:3.5rem;font-weight:900;letter-spacing:0.04em;color:#10b981;transform:scale(1.8);">ARDEVA</div>
-      <div style="margin-top:14px;font-size:1.4rem;font-weight:700;letter-spacing:0.16em;color:#334155;">FINANZAS</div>
+      <div id="splash-logo" style="font-size:3.5rem;font-weight:900;letter-spacing:0.04em;color:#10b981;transform:scale(1.8);">ARDEVA</div>
+      <div id="splash-sub" style="margin-top:14px;font-size:1.4rem;font-weight:700;letter-spacing:0.16em;color:#334155;opacity:1;transition:opacity 320ms ease,letter-spacing 320ms ease;">FINANZAS</div>
     `;
     document.body.appendChild(splash);
     const mainTitle = document.getElementById('sidebar-brand-mark') || document.getElementById('mobile-brand-mark');
     if (!mainTitle) { splash.remove(); return; }
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const word = splash.querySelector('div:nth-child(2)');
-      if (word) word.style.transition = 'opacity 220ms ease, letter-spacing 320ms ease';
-      if (word) word.style.opacity = '0';
-      if (word) word.style.letterSpacing = '0.4em';
+
+    // Fase 1: hold 650ms → fade texto 320ms → vuelo 650ms
+    setTimeout(() => {
+      const sub = splash.querySelector('#splash-sub');
+      if (sub) { sub.style.opacity = '0'; sub.style.letterSpacing = '0.4em'; }
       setTimeout(() => {
         const splashR = splash.getBoundingClientRect();
         const brandR = mainTitle.getBoundingClientRect();
         const dx = brandR.left - splashR.left, dy = brandR.top - splashR.top;
-        splash.style.transition = 'transform 520ms cubic-bezier(0.22,1,0.36,1), opacity 380ms ease';
+        splash.style.transition = 'transform 650ms cubic-bezier(0.22,1,0.36,1), opacity 320ms ease';
         splash.style.transform = `translate(${dx}px, ${dy}px) scale(0.6)`;
         splash.style.opacity = '0';
-        setTimeout(() => splash.remove(), 620);
-      }, 260);
-    }));
+        setTimeout(() => splash.remove(), 700);
+      }, 320);
+    }, 650);
+
     splash.addEventListener('click', () => splash.remove(), { once: true });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') splash.remove(); }, { once: true });
   }
@@ -104,11 +105,124 @@
       card.appendChild(ov);
       setTimeout(() => { ov.remove(); if (done) done(); }, 320);
     },
-    // M3: cortinillas de pestaña
+    // M3/F5-4: cortinillas de pestaña cinematográficas (~1000-1150ms)
     transitionToTab(nextTab, onSwap) {
-      if (reduced()) { if (onSwap) onSwap(); return; }
-      // Implementación simplificada: solo callback, sin overlay complejo por ahora
-      if (onSwap) onSwap();
+      const reducedMode = reduced();
+      const stage = document.createElement('div');
+      stage.id = 'ardeva-tab-stage';
+      stage.style.cssText = 'position:fixed;inset:0;z-index:9996;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 140ms ease;pointer-events:auto;';
+      stage.setAttribute('aria-hidden', 'true');
+
+      const timings = {
+        inicio: { swap: reducedMode ? 0 : 180, total: reducedMode ? 150 : 360 },
+        cuentas: { swap: reducedMode ? 0 : 520, total: reducedMode ? 150 : 1050 },
+        resumen: { swap: reducedMode ? 0 : 480, total: reducedMode ? 150 : 1000 },
+        presupuesto: { swap: reducedMode ? 0 : 560, total: reducedMode ? 150 : 1150 },
+        metas: { swap: reducedMode ? 0 : 500, total: reducedMode ? 150 : 1050 },
+      };
+      const t = timings[nextTab] || timings.inicio;
+
+      // Contenido de escena por pestaña
+      let sceneHtml = '';
+      if (nextTab === 'cuentas') {
+        sceneHtml = `
+          <div class="ardeva-scene ardeva-scene-cuentas" style="position:absolute;inset:0;">
+            <div class="scene-cuentas" style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+              <div class="scene-cards" style="display:flex;gap:24px;">
+                <div class="scene-card scene-card-ok" style="width:120px;height:76px;border-radius:14px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:2rem;box-shadow:0 8px 32px rgba(16,185,129,0.35);">💳</div>
+                <div class="scene-card scene-card-debt" style="width:120px;height:76px;border-radius:14px;background:linear-gradient(135deg,#f43f5e,#be123c);display:flex;align-items:center;justify-content:center;font-size:2rem;box-shadow:0 8px 32px rgba(244,63,94,0.35);position:relative;overflow:hidden;">📉<div class="scene-crack-line" style="position:absolute;top:0;left:50%;width:2px;height:100%;background:rgba(255,255,255,0.7);transform:translateX(-50%);"></div></div>
+              </div>
+              <div class="scene-wipe" style="width:100%;height:3px;background:linear-gradient(90deg,transparent,#10b981,transparent);"></div>
+            </div>
+          </div>`;
+      } else if (nextTab === 'resumen') {
+        sceneHtml = `
+          <div class="ardeva-scene" style="position:absolute;inset:0;">
+            <div class="scene-wheel-wrap" style="perspective:700px;">
+              <div class="scene-wheel" style="width:140px;height:140px;border-radius:50%;background:conic-gradient(#10b981 0 33%,#f59e0b 33% 55%,#3b82f6 55% 78%,#8b5cf6 78% 100%);box-shadow:0 12px 48px rgba(16,185,129,0.3);"></div>
+            </div>
+          </div>`;
+      } else if (nextTab === 'presupuesto') {
+        sceneHtml = `
+          <div class="ardeva-scene" style="position:absolute;inset:0;">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:18px;">
+              <div class="scene-bars" style="display:flex;align-items:flex-end;gap:14px;height:120px;">
+                <div class="scene-bar" style="width:18px;height:80px;background:#10b981;border-radius:4px 4px 0 0;"></div>
+                <div class="scene-bar" style="width:18px;height:100px;background:#f59e0b;border-radius:4px 4px 0 0;"></div>
+                <div class="scene-bar" style="width:18px;height:60px;background:#3b82f6;border-radius:4px 4px 0 0;"></div>
+              </div>
+              <div class="scene-budget-line" style="width:120px;height:2px;background:#334155;"></div>
+              <div class="scene-budget-word" style="font-size:1.6rem;font-weight:800;color:#10b981;letter-spacing:0.08em;">Presupuesto</div>
+            </div>
+          </div>`;
+      } else if (nextTab === 'metas') {
+        sceneHtml = `
+          <div class="ardeva-scene" style="position:absolute;inset:0;">
+            <div class="scene-target" style="position:relative;width:140px;height:140px;">
+              <div class="scene-ring" style="position:absolute;inset:0;border:8px solid #10b981;border-radius:50%;"></div>
+              <div class="scene-ring r2" style="position:absolute;inset:20px;border:6px solid #f43f5e;border-radius:50%;"></div>
+              <div class="scene-ring r3" style="position:absolute;inset:38px;border:5px solid #fff;border-radius:50%;"></div>
+              <div class="scene-ring r4" style="position:absolute;inset:52px;border:4px solid #f43f5e;border-radius:50%;"></div>
+              <div class="scene-ring r5" style="position:absolute;inset:62px;border-radius:50%;background:#f43f5e;"></div>
+              <div class="scene-dart" style="position:absolute;top:-20px;left:50%;width:4px;height:50px;background:#334155;transform-origin:top center;"></div>
+              <div class="scene-ripple" style="position:absolute;inset:50px;border-radius:50%;border:2px solid #10b981;"></div>
+            </div>
+          </div>`;
+      } else {
+        // inicio: barrido suave con sweep-panel
+        sceneHtml = `
+          <div class="ardeva-scene ardeva-scene-inicio" style="position:absolute;inset:0;">
+            <div class="sweep-panel"></div>
+          </div>`;
+      }
+
+      stage.innerHTML = sceneHtml;
+      document.body.appendChild(stage);
+
+      // Fondo según tema
+      const isDark = document.documentElement.classList.contains('dark');
+      stage.style.background = isDark ? 'rgba(13,16,20,0.92)' : 'rgba(242,240,234,0.92)';
+      stage.style.backdropFilter = 'blur(8px)';
+
+      // Entrada
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        stage.classList.add('ardeva-stage-in');
+        stage.style.opacity = '1';
+      }));
+
+      // Skip instantáneo
+      let skipped = false;
+      const skip = () => {
+        if (skipped) return;
+        skipped = true;
+        if (onSwap) onSwap();
+        stage.classList.add('ardeva-stage-out');
+        setTimeout(() => stage.remove(), 200);
+      };
+      stage.addEventListener('click', skip, { once: true });
+      const escHandler = e => { if (e.key === 'Escape') skip(); };
+      document.addEventListener('keydown', escHandler, { once: true });
+
+      // Swap programado
+      let swapTimer = null;
+      let outTimer = null;
+      swapTimer = setTimeout(() => {
+        if (skipped) return;
+        if (onSwap) onSwap();
+        stage.classList.add('ardeva-stage-out');
+        outTimer = setTimeout(() => {
+          stage.remove();
+          document.removeEventListener('keydown', escHandler);
+        }, reducedMode ? 100 : 220);
+      }, t.swap);
+
+      // Limpieza de seguridad
+      setTimeout(() => {
+        if (stage.parentNode) {
+          stage.remove();
+          document.removeEventListener('keydown', escHandler);
+        }
+      }, t.total + 400);
     },
     // M2: banner de mes
     showMonthBanner(label) {
