@@ -91,10 +91,149 @@
   }
 
   // ------------------------------------------------------------------
+  // C2: animateNumbers — roll de dígitos con easeOutExpo
+  // ------------------------------------------------------------------
+  function fmtNum(n, suffix) {
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.abs(Math.round(n));
+    const grouped = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return sign + '$' + grouped + (suffix ? ' CLP' : '');
+  }
+
+  function randomDigits(len) {
+    let s = '';
+    for (let i = 0; i < len; i++) s += Math.floor(Math.random() * 10);
+    return s;
+  }
+
+  function animateNumbers(root) {
+    const scale = getTimeScale();
+    if (scale === 0 || reduced()) return;
+    const scope = root || document;
+    scope.querySelectorAll('[data-anim-num]').forEach(el => {
+      const target = parseInt(el.dataset.animNum, 10);
+      const finalText = el.dataset.animText || fmtNum(target);
+      if (!isFinite(target)) return;
+      const digits = Math.abs(target).toString().length;
+      const dur = scale === 1 ? 1150 : 550;
+      const rollDur = Math.min(480 * scale, dur * 0.45);
+      const t0 = performance.now();
+      let lastText = '';
+      (function drive(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        if (p < rollDur / dur) {
+          const digitsStr = randomDigits(digits);
+          const display = (target < 0 ? '-' : '') + '$' + digitsStr.padStart(digits, '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+          el.textContent = display + (finalText.includes('CLP') ? ' CLP' : '');
+        } else {
+          const easeP = 1 - Math.pow(1 - p, 4);
+          const v = Math.round(target * easeP);
+          el.textContent = fmtNum(v, finalText.includes('CLP'));
+        }
+        if (p < 1) requestAnimationFrame(drive); else el.textContent = finalText;
+      })(t0);
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // C2: text sweep — headings sweep left-to-right
+  // ------------------------------------------------------------------
+  function textSweep(root) {
+    const scale = getTimeScale();
+    if (scale === 0 || reduced()) return;
+    const scope = root || document;
+    scope.querySelectorAll('h1, h2, h3, .font-bold, .font-extrabold').forEach((el, i) => {
+      if (el.dataset.swept) return;
+      el.dataset.swept = '1';
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(-12px)';
+      el.style.transition = `opacity ${650 * scale}ms ease ${i * 40}ms, transform ${650 * scale}ms cubic-bezier(0.22,1,0.36,1) ${i * 40}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.opacity = '1';
+        el.style.transform = 'translateX(0)';
+        setTimeout(() => { el.style.transition = ''; el.style.opacity = ''; el.style.transform = ''; }, 650 * scale + i * 40 + 50);
+      }));
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // C2: chart entrances — bars, area, pace
+  // ------------------------------------------------------------------
+  function chartEntrances(root) {
+    const scale = getTimeScale();
+    if (scale === 0 || reduced()) return;
+    const scope = root || document;
+
+    // 6-month flow bars
+    scope.querySelectorAll('.flow-bar, [data-flow-bar]').forEach((el, i) => {
+      el.style.transform = 'scaleY(0)';
+      el.style.transformOrigin = 'bottom';
+      el.style.transition = `transform ${1100 * scale}ms cubic-bezier(0.22,1,0.36,1) ${i * 90 * scale}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.transform = 'scaleY(1)';
+        setTimeout(() => { el.style.transition = ''; el.style.transform = ''; }, 1100 * scale + i * 90 * scale + 100);
+      }));
+    });
+
+    // Cumulative area chart
+    scope.querySelectorAll('svg[data-chart-svg="area"], svg[data-chart-svg="line"]').forEach(svg => {
+      const poly = svg.querySelector('.chart-line-poly, .area-fill');
+      if (poly && !svg.dataset.areaSeen) {
+        svg.dataset.areaSeen = '1';
+        const len = poly.getTotalLength ? poly.getTotalLength() : 1000;
+        poly.style.strokeDasharray = len;
+        poly.style.strokeDashoffset = len;
+        poly.style.transition = `stroke-dashoffset ${1400 * scale}ms cubic-bezier(0.22,1,0.36,1)`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          poly.style.strokeDashoffset = '0';
+          setTimeout(() => { poly.style.strokeDasharray = ''; poly.style.strokeDashoffset = ''; poly.style.transition = ''; }, 1400 * scale + 100);
+        }));
+      }
+    });
+
+    // Pace bar
+    scope.querySelectorAll('[data-pace-bar]').forEach(el => {
+      const targetW = el.dataset.paceFill || el.style.width;
+      el.style.width = '0%';
+      el.style.transition = `width ${1100 * scale}ms cubic-bezier(0.22,1,0.36,1)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.width = targetW;
+        setTimeout(() => { el.style.transition = ''; }, 1100 * scale + 100);
+      }));
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // C2: row sweep for movements
+  // ------------------------------------------------------------------
+  function rowSweep(root) {
+    const scale = getTimeScale();
+    if (scale === 0 || reduced()) return;
+    const scope = root || document;
+    scope.querySelectorAll('#tx-list > div, .tx-row, [data-tx-id]').forEach((el, i) => {
+      if (i >= 14) return;
+      if (el.dataset.rowSeen) return;
+      el.dataset.rowSeen = '1';
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(18px)';
+      el.style.transition = `opacity ${650 * scale}ms ease ${i * 55 * scale}ms, transform ${650 * scale}ms cubic-bezier(0.22,1,0.36,1) ${i * 55 * scale}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0)';
+        setTimeout(() => { el.style.transition = ''; el.style.opacity = ''; el.style.transform = ''; }, 650 * scale + i * 55 * scale + 100);
+      }));
+    });
+  }
+
+  // ------------------------------------------------------------------
   // API: window.ARDEVA_MOTION
   // ------------------------------------------------------------------
   window.ARDEVA_MOTION = {
     getTimeScale,
+    animateNumbers,
+    textSweep,
+    chartEntrances,
+    rowSweep,
     enhanceRoot(root) {
       // Placeholder: si en el futuro se necesita enhance desde motion
     },
@@ -148,12 +287,14 @@
       stage.style.cssText = 'position:fixed;inset:0;z-index:9996;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 140ms ease;pointer-events:auto;';
       stage.setAttribute('aria-hidden', 'true');
 
+      const scale = getTimeScale();
+      const reducedMode = reduced() || scale === 0;
       const timings = {
-        inicio: { swap: reducedMode ? 0 : 180, total: reducedMode ? 150 : 360 },
-        cuentas: { swap: reducedMode ? 0 : 520, total: reducedMode ? 150 : 1050 },
-        resumen: { swap: reducedMode ? 0 : 480, total: reducedMode ? 150 : 1000 },
-        presupuesto: { swap: reducedMode ? 0 : 560, total: reducedMode ? 150 : 1150 },
-        metas: { swap: reducedMode ? 0 : 500, total: reducedMode ? 150 : 1050 },
+        inicio: { swap: reducedMode ? 0 : Math.round(180 * scale), total: reducedMode ? 150 : Math.round(360 * scale) },
+        cuentas: { swap: reducedMode ? 0 : Math.round(1100 * scale), total: reducedMode ? 150 : Math.round(2200 * scale) },
+        resumen: { swap: reducedMode ? 0 : Math.round(480 * scale), total: reducedMode ? 150 : Math.round(1000 * scale) },
+        presupuesto: { swap: reducedMode ? 0 : Math.round(560 * scale), total: reducedMode ? 150 : Math.round(1150 * scale) },
+        metas: { swap: reducedMode ? 0 : Math.round(1050 * scale), total: reducedMode ? 150 : Math.round(2100 * scale) },
       };
       const t = timings[nextTab] || timings.inicio;
 
@@ -163,11 +304,15 @@
         sceneHtml = `
           <div class="ardeva-scene ardeva-scene-cuentas" style="position:absolute;inset:0;">
             <div class="scene-cuentas" style="display:flex;flex-direction:column;align-items:center;gap:28px;">
-              <div class="scene-cards" style="display:flex;gap:24px;">
-                <div class="scene-card scene-card-ok" style="width:120px;height:76px;border-radius:14px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:2rem;box-shadow:0 8px 32px rgba(16,185,129,0.35);">💳</div>
-                <div class="scene-card scene-card-debt" style="width:120px;height:76px;border-radius:14px;background:linear-gradient(135deg,#f43f5e,#be123c);display:flex;align-items:center;justify-content:center;font-size:2rem;box-shadow:0 8px 32px rgba(244,63,94,0.35);position:relative;overflow:hidden;">📉<div class="scene-crack-line" style="position:absolute;top:0;left:50%;width:2px;height:100%;background:rgba(255,255,255,0.7);transform:translateX(-50%);"></div></div>
+              <div class="scene-cards" style="display:flex;gap:24px;position:relative;">
+                <div class="scene-card scene-card-ok" style="width:140px;height:88px;border-radius:16px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:2.4rem;box-shadow:0 12px 48px rgba(16,185,129,0.4);">💳</div>
+                <div class="scene-card scene-card-debt" style="width:140px;height:88px;border-radius:16px;background:linear-gradient(135deg,#f43f5e,#be123c);display:flex;align-items:center;justify-content:center;font-size:2.4rem;box-shadow:0 12px 48px rgba(244,63,94,0.4);position:relative;overflow:hidden;">
+                  📉
+                  <div class="scene-crack-line" style="position:absolute;top:0;left:50%;width:3px;height:100%;background:rgba(255,255,255,0.8);transform:translateX(-50%);transform-origin:top;"></div>
+                  <div class="scene-crack-line" style="position:absolute;top:40%;left:30%;width:60%;height:2px;background:rgba(255,255,255,0.6);transform:rotate(-15deg);"></div>
+                </div>
               </div>
-              <div class="scene-wipe" style="width:100%;height:3px;background:linear-gradient(90deg,transparent,#10b981,transparent);"></div>
+              <div class="scene-wipe" style="width:100%;height:4px;background:linear-gradient(90deg,transparent,#10b981,transparent);"></div>
             </div>
           </div>`;
       } else if (nextTab === 'resumen') {
@@ -193,14 +338,15 @@
       } else if (nextTab === 'metas') {
         sceneHtml = `
           <div class="ardeva-scene" style="position:absolute;inset:0;">
-            <div class="scene-target" style="position:relative;width:140px;height:140px;">
-              <div class="scene-ring" style="position:absolute;inset:0;border:8px solid #10b981;border-radius:50%;"></div>
-              <div class="scene-ring r2" style="position:absolute;inset:20px;border:6px solid #f43f5e;border-radius:50%;"></div>
-              <div class="scene-ring r3" style="position:absolute;inset:38px;border:5px solid #fff;border-radius:50%;"></div>
-              <div class="scene-ring r4" style="position:absolute;inset:52px;border:4px solid #f43f5e;border-radius:50%;"></div>
-              <div class="scene-ring r5" style="position:absolute;inset:62px;border-radius:50%;background:#f43f5e;"></div>
-              <div class="scene-dart" style="position:absolute;top:-20px;left:50%;width:4px;height:50px;background:#334155;transform-origin:top center;"></div>
-              <div class="scene-ripple" style="position:absolute;inset:50px;border-radius:50%;border:2px solid #10b981;"></div>
+            <div class="scene-target" style="position:relative;width:160px;height:160px;">
+              <div class="scene-ring" style="position:absolute;inset:0;border:10px solid #10b981;border-radius:50%;"></div>
+              <div class="scene-ring r2" style="position:absolute;inset:24px;border:8px solid #f43f5e;border-radius:50%;"></div>
+              <div class="scene-ring r3" style="position:absolute;inset:44px;border:6px solid #fff;border-radius:50%;"></div>
+              <div class="scene-ring r4" style="position:absolute;inset:60px;border:5px solid #f43f5e;border-radius:50%;"></div>
+              <div class="scene-ring r5" style="position:absolute;inset:72px;border-radius:50%;background:#f43f5e;"></div>
+              <div class="scene-dart" style="position:absolute;top:-30px;left:50%;width:5px;height:60px;background:#334155;transform-origin:top center;"></div>
+              <div class="scene-ripple" style="position:absolute;inset:60px;border-radius:50%;border:3px solid #10b981;"></div>
+              <div class="scene-ripple" style="position:absolute;inset:60px;border-radius:50%;border:2px solid #f43f5e;animation-delay:150ms;"></div>
             </div>
           </div>`;
       } else {

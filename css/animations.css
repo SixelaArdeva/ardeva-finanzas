@@ -916,3 +916,93 @@ button:active:not(:disabled) {
 #ardeva-toast {
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
 }
+
+/* ===== ARDEVA · C2 — Cortinillas cinematográficas Cuentas/Metas ===== */
+
+/* Cuentas: fractura visible en tarjeta Deudas */
+.scene-card-debt .scene-crack-line {
+  animation: ardevaCrackDraw 750ms cubic-bezier(0.22,1,0.36,1) 550ms both;
+  transform-origin: top center;
+}
+@keyframes ardevaCrackDraw {
+  0% { transform: translateX(-50%) scaleY(0); opacity: 0; }
+  100% { transform: translateX(-50%) scaleY(1); opacity: 1; }
+}
+.scene-card-debt .scene-crack-line:nth-child(2) {
+  animation: ardevaCrackDraw2 600ms cubic-bezier(0.22,1,0.36,1) 700ms both;
+}
+@keyframes ardevaCrackDraw2 {
+  0% { transform: rotate(-15deg) scaleX(0); opacity: 0; }
+  100% { transform: rotate(-15deg) scaleX(1); opacity: 1; }
+}
+/* La tarjeta Deudas se parte levemente */
+.scene-card-debt {
+  animation: ardevaSceneCardIn 550ms cubic-bezier(0.22,1,0.36,1) both,
+             ardevaDebtSplit 750ms cubic-bezier(0.22,1,0.36,1) 1300ms both;
+}
+@keyframes ardevaDebtSplit {
+  0% { transform: translateX(0) rotate(0); }
+  40% { transform: translateX(-6px) rotate(-2deg); }
+  100% { transform: translateX(-10px) rotate(-3deg); }
+}
+/* Barrido descendente final */
+.ardeva-scene-cuentas .scene-wipe {
+  animation: ardevaWipeDown 650ms cubic-bezier(0.22,1,0.36,1) 1550ms both;
+}
+@keyframes ardevaWipeDown {
+  0% { transform: translateY(-100%); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+
+/* Metas: diana + dardo + doble ripple */
+.scene-target { animation: ardevaTargetScale 500ms cubic-bezier(0.22,1,0.36,1) both; }
+@keyframes ardevaTargetScale {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.scene-dart {
+  animation: ardevaDartFlyCine 850ms cubic-bezier(0.22,1,0.36,1) 500ms both;
+}
+@keyframes ardevaDartFlyCine {
+  0% { transform: translate(-80px, -120px) rotate(35deg); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(0, 0) rotate(0); opacity: 1; }
+}
+.scene-ripple {
+  animation: ardevaRippleCine 500ms ease-out 1350ms both;
+}
+.scene-ripple:nth-child(2) {
+  animation-delay: 1500ms;
+}
+@keyframes ardevaRippleCine {
+  0% { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+/* Hold dramático + disolución */
+.ardeva-scene .scene-target {
+  animation: ardevaTargetScale 500ms cubic-bezier(0.22,1,0.36,1) both,
+             ardevaTargetHold 250ms ease-in-out 1550ms both,
+             ardevaTargetFade 500ms ease-in-out 1800ms both;
+}
+@keyframes ardevaTargetHold {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+@keyframes ardevaTargetFade {
+  0% { opacity: 1; }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+
+/* Inicio: veil vertical suave */
+.ardeva-scene-inicio .sweep-panel {
+  animation: ardevaSceneSweep 360ms cubic-bezier(0.22,1,0.36,1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-card-debt .scene-crack-line, .scene-card-debt, .ardeva-scene-cuentas .scene-wipe,
+  .scene-target, .scene-dart, .scene-ripple { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+body.reduced-motion .scene-card-debt .scene-crack-line, body.reduced-motion .scene-card-debt,
+body.reduced-motion .ardeva-scene-cuentas .scene-wipe, body.reduced-motion .scene-target,
+body.reduced-motion .scene-dart, body.reduced-motion .scene-ripple { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

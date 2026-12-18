@@ -2327,7 +2327,7 @@
                     </div>
                   </div>
                   <div class="text-right shrink-0">
-                    <div class="text-sm font-extrabold tabular-nums text-blue-900 dark:text-blue-100">${formatCLP(totalSavingsPool)}</div>
+                    <div class="text-sm font-extrabold tabular-nums text-blue-900 dark:text-blue-100" data-anim-num="${totalSavingsPool}" data-anim-text="${formatCLP(totalSavingsPool)}">${formatCLP(totalSavingsPool)}</div>
                     <button type="button" data-action="quick-add-savings" class="text-[11px] font-bold text-blue-700 dark:text-blue-300 hover:underline">+ Ahorrar</button>
                   </div>
                 </div>
@@ -2358,7 +2358,7 @@
                   </button>
                 </div>
                 <div class="mt-1 flex items-baseline gap-2">
-                  <span class="text-2xl font-extrabold tabular-nums text-paper-900 dark:text-white">${formatCLP(totals.expense)}</span>
+                  <span class="text-2xl font-extrabold tabular-nums text-paper-900 dark:text-white" data-anim-num="${totals.expense}" data-anim-text="${formatCLP(totals.expense)}">${formatCLP(totals.expense)}</span>
                   <span class="text-xs font-medium text-paper-500 dark:text-slate-400">Gastado</span>
                 </div>
                 <div class="mt-1 text-xs text-paper-500 dark:text-slate-400">
@@ -2649,8 +2649,8 @@
             const ls = getLoansSummary();
             if (ls.totalToCollect <= 0 && ls.totalToRepay <= 0) return '';
             const parts = [];
-            if (ls.totalToCollect > 0) parts.push(`🤝 Te deben: ${formatCLP(ls.totalToCollect)}`);
-            if (ls.totalToRepay > 0) parts.push(`Debes a personas: ${formatCLP(ls.totalToRepay)}`);
+            if (ls.totalToCollect > 0) parts.push(`🤝 Te deben: <span data-anim-num="${ls.totalToCollect}" data-anim-text="${formatCLP(ls.totalToCollect)}">${formatCLP(ls.totalToCollect)}</span>`);
+            if (ls.totalToRepay > 0) parts.push(`Debes a personas: <span data-anim-num="${ls.totalToRepay}" data-anim-text="${formatCLP(ls.totalToRepay)}">${formatCLP(ls.totalToRepay)}</span>`);
             return `<button type="button" data-tab="cuentas" class="w-full rounded-2xl bg-teal-600/10 border border-teal-600/20 px-3.5 py-2.5 text-[11px] font-bold text-teal-700 dark:text-teal-400 flex items-center justify-center gap-2 hover:bg-teal-600/15 transition">${parts.join(' · ')} →</button>`;
           })()}
           ${qualityCardHtml}
@@ -2772,11 +2772,11 @@
               <div class="grid grid-cols-2 gap-2 pt-2 border-t border-paper-200 dark:border-slate-800 text-xs">
                 <div>
                   <span class="text-paper-500 dark:text-slate-400">Límite mensual</span>
-                  <div class="text-sm font-extrabold tabular-nums text-paper-900 dark:text-white">${formatCLP(budget)}</div>
+                  <div class="text-sm font-extrabold tabular-nums text-paper-900 dark:text-white" data-anim-num="${budget}" data-anim-text="${formatCLP(budget)}">${formatCLP(budget)}</div>
                 </div>
                 <div class="text-right">
                   <span class="text-paper-500 dark:text-slate-400">${budget - totals.expense >= 0 ? 'Disponible' : 'Excedido'}</span>
-                  <div class="text-sm font-extrabold tabular-nums ${budget - totals.expense >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatCLP(Math.abs(budget - totals.expense))}</div>
+                  <div class="text-sm font-extrabold tabular-nums ${budget - totals.expense >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}" data-anim-num="${budget - totals.expense}" data-anim-text="${formatCLP(Math.abs(budget - totals.expense))}">${formatCLP(Math.abs(budget - totals.expense))}</div>
                 </div>
               </div>
             </section>
@@ -3730,6 +3730,13 @@
         // Hooks explícitos (sin MutationObserver)
         if (window.ARDEVA_SELECT) window.ARDEVA_SELECT.enhance(main);
         if (window.ARDEVA_CHARTS) window.ARDEVA_CHARTS.scan(main);
+        // C2: animaciones de entrada de Inicio
+        if (window.ARDEVA_MOTION && ui.activeTab === 'inicio') {
+          window.ARDEVA_MOTION.animateNumbers(main);
+          window.ARDEVA_MOTION.textSweep(main);
+          window.ARDEVA_MOTION.chartEntrances(main);
+          window.ARDEVA_MOTION.rowSweep(main);
+        }
       }
 
       // -----------------------------------------------------------------------
@@ -5729,6 +5736,7 @@
             ui.viewYear = d.getFullYear();
             ui.viewMonth = d.getMonth();
             renderApp();
+            if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.showMonthBanner(MONTHS_ES[ui.viewMonth] + ' ' + ui.viewYear);
             break;
           }
           case 'dismiss-pulse': {
@@ -5741,6 +5749,7 @@
             ui.viewYear = now.getFullYear();
             ui.viewMonth = now.getMonth();
             renderApp();
+            if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.showMonthBanner(MONTHS_ES[ui.viewMonth] + ' ' + ui.viewYear);
             break;
           }
           case 'ask-clear-demo':
@@ -7015,6 +7024,16 @@
       // -----------------------------------------------------------------------
       cloudSync.boot();
       renderApp();
+
+      // Banner de bienvenida de mes tras splash (~2.8s cinematic / ~1.2s agile)
+      setTimeout(() => {
+        if (window.ARDEVA_MOTION) {
+          const now = new Date();
+          const isCurrent = ui.viewYear === now.getFullYear() && ui.viewMonth === now.getMonth();
+          const label = MONTHS_ES[ui.viewMonth] + ' ' + ui.viewYear;
+          window.ARDEVA_MOTION.showMonthBanner(label);
+        }
+      }, 2800);
 
       // P0 · Registro del Service Worker (solo contexto seguro http/https)
       if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
