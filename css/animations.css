@@ -691,116 +691,7 @@ body.reduced-motion .cat-focus-panel, body.reduced-motion #ardeva-chart-morph,
 body.reduced-motion #ardeva-chart-tooltip { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 
 /* ===== ARDEVA · M5 — Tanque con oleaje, tensión y presupuesto reventado ===== */
-
-/* Líquido: sube desde el fondo al montar (750ms) */
-.budget-liquid {
-  transform: translateY(105%);
-  animation: ardevaLiquidRise 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes ardevaLiquidRise {
-  to { transform: translateY(0); }
-}
-
-/* Ondas: doble ancho (360px) en bucle horizontal a distinta velocidad */
-.budget-waves .wave-a {
-  animation: ardevaWaveA 5.2s linear infinite;
-}
-.budget-waves .wave-b {
-  animation: ardevaWaveB 3.6s linear infinite reverse;
-}
-@keyframes ardevaWaveA {
-  from { transform: translateX(0); }
-  to { transform: translateX(-180px); }
-}
-@keyframes ardevaWaveB {
-  from { transform: translateX(-90px); }
-  to { transform: translateX(90px); }
-}
-
-/* Estado 2 — al límite: tiritón de tensión */
-.budget-limit-sphere .budget-sphere-svg {
-  animation: ardevaTremble 900ms ease-in-out infinite;
-  transform-origin: center;
-}
-@keyframes ardevaTremble {
-  0%, 100% { transform: translate(0, 0) rotate(0); }
-  20% { transform: translate(-1.6px, 0.8px) rotate(-0.5deg); }
-  40% { transform: translate(1.4px, -0.9px) rotate(0.4deg); }
-  60% { transform: translate(-1.1px, -0.6px) rotate(-0.3deg); }
-  80% { transform: translate(0.9px, 0.7px) rotate(0.25deg); }
-}
-.budget-limit-sphere .budget-cracks { animation: ardevaCrackFlicker 1.8s ease-in-out infinite; }
-@keyframes ardevaCrackFlicker {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.95; }
-}
-
-/* Estado 3 — reventado: estallido inicial + estado fracturado */
-.budget-exploded-sphere .budget-sphere-svg {
-  animation: ardevaBurst 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  transform-origin: center;
-}
-@keyframes ardevaBurst {
-  0% { transform: scale(1); }
-  18% { transform: scale(1.09) rotate(-2deg); }
-  38% { transform: scale(0.94) rotate(1.6deg); }
-  58% { transform: scale(1.04) rotate(-0.8deg); }
-  78% { transform: scale(0.98) rotate(0.4deg); }
-  100% { transform: scale(1) rotate(0); }
-}
-.budget-exploded-sphere .budget-cracks { opacity: 0.9; }
-.budget-exploded-sphere .budget-burst-debris circle {
-  animation: ardevaDebris 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.budget-exploded-sphere .budget-burst-debris circle:nth-child(2n) { animation-delay: 60ms; }
-.budget-exploded-sphere .budget-burst-debris circle:nth-child(3n) { animation-delay: 120ms; }
-@keyframes ardevaDebris {
-  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
-  25% { opacity: 1; }
-  100% { transform: translate(var(--dx, 14px), var(--dy, -18px)) scale(1); opacity: 0.85; }
-}
-.budget-exploded-sphere .budget-liquid { animation: ardevaLiquidRise 750ms cubic-bezier(0.22,1,0.36,1) both, ardevaSlosh 2.4s ease-in-out 800ms infinite; }
-@keyframes ardevaSlosh {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  50% { transform: translateY(-3px) rotate(0.6deg); }
-}
-
-/* Pulso discreto en "Pasado por $X" */
-.budget-over-pulse { animation: ardevaOverPulse 1.6s ease-in-out infinite; }
-@keyframes ardevaOverPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
-}
-
-/* ===== Paleta budget-exploded (claro y oscuro, sobria) ===== */
-.budget-exploded section,
-.budget-exploded > section {
-  background: #FBF2F2 !important;
-  border-color: rgba(190, 18, 60, 0.28) !important;
-}
-.budget-exploded .text-paper-900 { color: #3a2320 !important; }
-.budget-exploded [class*="text-rose"] { color: #be123c !important; }
-.dark .budget-exploded section,
-.dark .budget-exploded > section {
-  background: #181014 !important;
-  border-color: rgba(225, 29, 72, 0.35) !important;
-}
-.dark .budget-exploded .text-paper-900,
-.dark .budget-exploded .text-white { color: #f5e8ea !important; }
-.dark .budget-exploded [class*="text-rose"] { color: #fb7185 !important; }
-.budget-exploded .bg-paper-100\/80,
-.budget-exploded .bg-paper-200\/80 { background: rgba(190, 18, 60, 0.07) !important; }
-.dark .budget-exploded .bg-obsidian-800\/70,
-.dark .budget-exploded .bg-obsidian-800 { background: rgba(225, 29, 72, 0.10) !important; }
-
-@media (prefers-reduced-motion: reduce) {
-  .budget-liquid, .budget-waves .wave-a, .budget-waves .wave-b,
-  .budget-limit-sphere .budget-sphere-svg, .budget-cracks,
-  .budget-exploded-sphere .budget-sphere-svg, .budget-burst-debris circle,
-  .budget-over-pulse { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
-}
+/* (sobrescrito por F5-3 — visor fluido Satisfactory) */
 body.reduced-motion .budget-liquid, body.reduced-motion .budget-waves .wave-a,
 body.reduced-motion .budget-waves .wave-b, body.reduced-motion .budget-limit-sphere .budget-sphere-svg,
 body.reduced-motion .budget-cracks, body.reduced-motion .budget-exploded-sphere .budget-sphere-svg,
@@ -854,3 +745,133 @@ body.reduced-motion .budget-over-pulse { animation-duration: 0.01ms !important; 
 }
 body.reduced-motion .imp-scan-line, body.reduced-motion .imp-flash-emerald,
 body.reduced-motion .imp-kpi-pop { animation-duration: 0.01ms !important; }
+
+/* ===== ARDEVA · F5-3 — Visor fluido Satisfactory + latido exacto ===== */
+
+/* Ondas periódicas seamless (período 180px, path 360px = 2 ciclos) */
+.wave-front {
+  animation: ardevaWaveFront 6.5s linear infinite;
+}
+.wave-back {
+  animation: ardevaWaveBack 9s linear infinite reverse;
+}
+@keyframes ardevaWaveFront {
+  from { transform: translateX(0); }
+  to { transform: translateX(-180px); }
+}
+@keyframes ardevaWaveBack {
+  from { transform: translateX(-90px); }
+  to { transform: translateX(90px); }
+}
+
+/* Llenado del líquido (900ms suave) */
+.budget-liquid {
+  transform: translateY(105%);
+  animation: ardevaLiquidRiseSatisf 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaLiquidRiseSatisf {
+  to { transform: translateY(0); }
+}
+
+/* Estado límite: presión alta con pausas de tensión */
+.budget-limit-sphere .budget-sphere-svg {
+  animation: ardevaPressureShake 1.4s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes ardevaPressureShake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  15% { transform: translate(-1.5px, 0.8px) rotate(-0.4deg); }
+  30% { transform: translate(1.4px, -0.9px) rotate(0.35deg); }
+  45% { transform: translate(0, 0) rotate(0); }
+  60% { transform: translate(-1.2px, 0.6px) rotate(-0.3deg); }
+  75% { transform: translate(1.1px, -0.7px) rotate(0.25deg); }
+  90% { transform: translate(0, 0) rotate(0); }
+}
+.budget-limit-sphere .budget-cracks { animation: ardevaCrackFlickerSatisf 2s ease-in-out infinite; }
+@keyframes ardevaCrackFlickerSatisf {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.85; }
+}
+
+/* Estado reventado: estallido + fractura limpia + tensión residual */
+.budget-exploded-sphere .budget-sphere-svg {
+  animation: ardevaBurstSatisf 700ms cubic-bezier(0.22, 1, 0.36, 1) both, ardevaPressureShake 1.8s ease-in-out 800ms infinite;
+  transform-origin: center;
+}
+@keyframes ardevaBurstSatisf {
+  0% { transform: scale(1); }
+  20% { transform: scale(1.08) rotate(-2deg); }
+  40% { transform: scale(0.95) rotate(1.5deg); }
+  60% { transform: scale(1.03) rotate(-0.7deg); }
+  80% { transform: scale(0.98) rotate(0.3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.budget-exploded-sphere .budget-cracks { opacity: 0.9; }
+.budget-exploded-sphere .budget-burst-debris circle {
+  animation: ardevaDebrisSatisf 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.budget-exploded-sphere .budget-burst-debris circle:nth-child(2n) { animation-delay: 60ms; }
+.budget-exploded-sphere .budget-burst-debris circle:nth-child(3n) { animation-delay: 120ms; }
+@keyframes ardevaDebrisSatisf {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(var(--dx, 14px), var(--dy, -18px)) scale(1); opacity: 0.85; }
+}
+.budget-exploded-sphere .budget-liquid { animation: ardevaLiquidRiseSatisf 900ms cubic-bezier(0.22,1,0.36,1) both, ardevaSloshSatisf 2.4s ease-in-out 900ms infinite; }
+@keyframes ardevaSloshSatisf {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3px) rotate(0.5deg); }
+}
+
+/* Pulso en "Pasado por $X" de categorías */
+.budget-over-pulse { animation: ardevaOverPulseSatisf 1.6s ease-in-out infinite; }
+@keyframes ardevaOverPulseSatisf {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* Latido doble de texto SOLO en "Excediste tu presupuesto en $X" */
+.ardeva-heartbeat-text {
+  animation: ardevaHeartbeatText 1.15s ease-in-out infinite;
+  display: inline-block;
+}
+@keyframes ardevaHeartbeatText {
+  0%, 100% { transform: scale(1); text-shadow: 0 0 0 rgba(225, 29, 72, 0); }
+  12% { transform: scale(1.045); text-shadow: 0 0 12px rgba(225, 29, 72, 0.45); }
+  24% { transform: scale(1); text-shadow: 0 0 0 rgba(225, 29, 72, 0); }
+  36% { transform: scale(1.035); text-shadow: 0 0 10px rgba(225, 29, 72, 0.35); }
+  48% { transform: scale(1); text-shadow: 0 0 0 rgba(225, 29, 72, 0); }
+}
+
+/* Paleta budget-exploded (claro y oscuro) */
+.budget-exploded section,
+.budget-exploded > section {
+  background: #FBF2F2 !important;
+  border-color: rgba(190, 18, 60, 0.28) !important;
+}
+.budget-exploded .text-paper-900 { color: #3a2320 !important; }
+.budget-exploded [class*="text-rose"] { color: #be123c !important; }
+.dark .budget-exploded section,
+.dark .budget-exploded > section {
+  background: #181014 !important;
+  border-color: rgba(225, 29, 72, 0.35) !important;
+}
+.dark .budget-exploded .text-paper-900,
+.dark .budget-exploded .text-white { color: #f5e8ea !important; }
+.dark .budget-exploded [class*="text-rose"] { color: #fb7185 !important; }
+.budget-exploded .bg-paper-100\/80,
+.budget-exploded .bg-paper-200\/80 { background: rgba(190, 18, 60, 0.07) !important; }
+.dark .budget-exploded .bg-obsidian-800\/70,
+.dark .budget-exploded .bg-obsidian-800 { background: rgba(225, 29, 72, 0.10) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-front, .wave-back, .budget-liquid, .budget-limit-sphere .budget-sphere-svg,
+  .budget-cracks, .budget-exploded-sphere .budget-sphere-svg, .budget-burst-debris circle,
+  .budget-over-pulse, .ardeva-heartbeat-text { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+body.reduced-motion .wave-front, body.reduced-motion .wave-back, body.reduced-motion .budget-liquid,
+body.reduced-motion .budget-limit-sphere .budget-sphere-svg, body.reduced-motion .budget-cracks,
+body.reduced-motion .budget-exploded-sphere .budget-sphere-svg, body.reduced-motion .budget-over-pulse,
+body.reduced-motion .ardeva-heartbeat-text { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

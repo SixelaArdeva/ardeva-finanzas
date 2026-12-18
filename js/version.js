@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 5,
-    fix: 2,
-    tag: 'v5 · fix 5.2',
-    shortTag: 'v5.2',
+    fix: 3,
+    tag: 'v5 · fix 5.3',
+    shortTag: 'v5.3',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v5 · fix 5.3', summary: 'Visor fluido estilo Satisfactory sin costuras, barra de ritmo roja y latido doble exacto en Inicio.' },
       { ver: 'v5 · fix 5.2', summary: 'Dona siempre visible, gap visual entre segmentos, tamaño más grande y animaciones robustas en Resumen.' },
       { ver: 'v5 · fix 5.1', summary: 'Rediseño crítico anti-congelamiento: eliminación total de MutationObservers globales, selectores determinísticos y blindaje de modales.' },
       { ver: 'v5.0', summary: 'Mega Update de Animaciones: splash ARDEVA, odómetro numérico, gráficas y morphing en Resumen, tanque con oleaje y alerta roja en Presupuesto, cortinillas por pestaña y limpieza de código.' },

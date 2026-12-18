@@ -1869,41 +1869,52 @@
         const isExploded = rawPct > 100;
         const fillColor = isExploded ? '#e11d48' : (isLimit ? '#f59e0b' : accent.hex);
         const fillColor2 = isExploded ? '#be123c' : (isLimit ? '#d97706' : accent.hex);
-        // Nivel del líquido: desde el fondo hacia arriba (0% abajo → 100% arriba)
-        const liqTop = 180 - (pct / 100) * 160; // dentro del viewBox 180x180
+        const liqTop = 180 - (pct / 100) * 160;
         const stateCls = isExploded ? 'budget-exploded-sphere' : (isLimit ? 'budget-limit-sphere' : '');
         const crackSvg = (isLimit || isExploded) ? `
-          <g class="budget-cracks" stroke="rgba(255,255,255,0.5)" stroke-width="1.4" fill="none" stroke-linecap="round">
-            <path d="M90 22 l-8 18 l10 14 l-6 20" />
-            <path d="M90 22 l14 10 l-4 16 l12 12" />
-            <path d="M52 96 l14 -8 l8 12 l16 -6" />
-            <path d="M128 118 l-12 -10 l-6 14 l-14 -4" />
+          <g class="budget-cracks" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" fill="none" stroke-linecap="round">
+            <path d="M90 25 l-10 20 l12 16 l-8 22" />
+            <path d="M90 25 l16 12 l-6 18 l14 14" />
+            <path d="M48 98 l16 -10 l10 14 l18 -8" />
+            <path d="M132 120 l-14 -12 l-8 16 l-16 -6" />
           </g>` : '';
         const burstSvg = isExploded ? `
           <g class="budget-burst-debris" fill="${fillColor}">
-            <circle cx="66" cy="60" r="3.2" /><circle cx="112" cy="52" r="2.4" />
-            <circle cx="84" cy="40" r="2" /><circle cx="120" cy="86" r="3" />
-            <circle cx="58" cy="110" r="2.2" /><circle cx="104" cy="128" r="2.8" />
+            <circle cx="62" cy="58" r="3" /><circle cx="118" cy="50" r="2.2" />
+            <circle cx="80" cy="38" r="1.8" /><circle cx="124" cy="88" r="2.6" />
+            <circle cx="54" cy="112" r="2" /><circle cx="108" cy="130" r="2.4" />
           </g>` : '';
+        // Ondas periódicas seamless: período exacto 180px, path total 360px (2 ciclos)
+        const wavePathA = 'M -180 0 Q -135 -12 -90 0 Q -45 -12 0 0 Q 45 -12 90 0 Q 135 -12 180 0 L 180 200 L -180 200 Z';
+        const wavePathB = 'M -180 0 Q -135 12 -90 0 Q -45 12 0 0 Q 45 12 90 0 Q 135 12 180 0 L 180 200 L -180 200 Z';
         return `
           <div class="relative w-44 h-44 mx-auto flex items-center justify-center ${stateCls}">
             <svg viewBox="0 0 180 180" class="w-full h-full budget-sphere-svg" role="img" aria-label="Progreso de presupuesto">
               <defs>
-                <clipPath id="waveCircleClip">
-                  <circle cx="90" cy="90" r="80" />
-                </clipPath>
+                <clipPath id="waveCircleClip"><circle cx="90" cy="90" r="80" /></clipPath>
+                <radialGradient id="glassGradient" cx="30%" cy="20%" r="80%">
+                  <stop offset="0%" stop-color="rgba(255,255,255,0.18)" />
+                  <stop offset="50%" stop-color="rgba(255,255,255,0.05)" />
+                  <stop offset="100%" stop-color="rgba(0,0,0,0.08)" />
+                </radialGradient>
               </defs>
-              <circle cx="90" cy="90" r="82" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="2.5" />
+              <!-- Bezel metálico -->
+              <circle cx="90" cy="90" r="82" fill="none" stroke="url(#glassGradient)" stroke-width="3" opacity="0.6" />
+              <circle cx="90" cy="90" r="79" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.5" />
               ${crackSvg}
               <g clip-path="url(#waveCircleClip)">
                 <rect x="0" y="0" width="180" height="180" fill="currentColor" fill-opacity="0.04" />
                 <g class="budget-liquid" style="--liq-y:${liqTop.toFixed(1)}">
-                  <g class="budget-waves">
-                    <path class="wave-a" d="M -90 0 Q -45 -9 0 0 T 90 0 T 180 0 T 270 0 L 270 200 L -90 200 Z" fill="${fillColor}" fill-opacity="0.5" transform="translate(0 ${liqTop.toFixed(1)})" />
-                    <path class="wave-b" d="M -90 0 Q -22.5 8 45 0 T 180 0 T 270 0 L 270 200 L -90 200 Z" fill="${fillColor2}" fill-opacity="0.55" transform="translate(0 ${(liqTop + 5).toFixed(1)})" />
+                  <g class="budget-waves" style="transform: translateY(${liqTop.toFixed(1)}px)">
+                    <path class="wave-front" d="${wavePathA}" fill="${fillColor}" fill-opacity="0.55" />
+                    <path class="wave-back" d="${wavePathB}" fill="${fillColor2}" fill-opacity="0.6" />
                   </g>
+                  <!-- Menisco luminoso en la superficie -->
+                  <ellipse cx="90" cy="${liqTop}" rx="72" ry="3.5" fill="rgba(255,255,255,0.22)" class="budget-meniscus" />
                 </g>
               </g>
+              <!-- Reflexión especular superior izquierda -->
+              <ellipse cx="62" cy="52" rx="28" ry="18" fill="rgba(255,255,255,0.14)" transform="rotate(-25 62 52)" />
               ${burstSvg}
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
@@ -2374,7 +2385,7 @@
                   <span class="text-paper-400 dark:text-slate-500">hoy ${pace.timePct}%</span>
                 </div>
                 <div class="relative h-2 rounded-full bg-paper-200 dark:bg-obsidian-800 overflow-visible">
-                  <div class="h-full rounded-full transition-all" data-pace-bar data-pace-fill="${pace.spentPct}" style="width:${pace.spentPct}%; background:${accent.hex}"></div>
+                  <div class="h-full rounded-full transition-all" data-pace-bar data-pace-fill="${pace.spentPct}" style="width:${pace.spentPct}%; background:${pace.isOverBudget ? '#e11d48' : accent.hex}"></div>
                   <div class="absolute top-[-3px] bottom-[-3px] w-0.5 bg-paper-900 dark:bg-white rounded" style="left:${Math.min(100, pace.timePct)}%" title="Hoy"></div>
                 </div>
               </div>
@@ -2401,7 +2412,7 @@
                   ? `<span class="text-paper-500 dark:text-slate-400">Define tu ingreso y meta en <button type="button" data-action="open-budget-settings" class="underline font-semibold ${accent.text}">Presupuesto</button> para ver tu margen.</span>`
                   : (remaining >= 0
                     ? `Te queda <strong class="text-emerald-700 dark:text-emerald-400 tabular-nums">${formatCLP(remaining)}</strong> de tu presupuesto`
-                    : `Excediste tu presupuesto en <strong class="text-rose-600 dark:text-rose-400 tabular-nums">${formatCLP(Math.abs(remaining))}</strong>`)}
+                    : `Excediste tu presupuesto en <strong class="text-rose-600 dark:text-rose-400 tabular-nums ardeva-heartbeat-text">${formatCLP(Math.abs(remaining))}</strong>`)}
               </div>
             </section>
           </div>
