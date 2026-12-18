@@ -850,7 +850,14 @@ body.reduced-motion .flow-bar, body.reduced-motion .chart-end-dot { transition-d
   height: 1.15em;
   line-height: 1.15em;
   text-align: center;
+  color: inherit;
+  opacity: 1;
 }
+/* Trazador de dibujo de línea + garantía de nitidez en Inicio */
+.ardeva-line-tracer {
+  pointer-events: none;
+}
+.odo-window, .odo-strip { color: inherit; opacity: 1; }
 /* Efecto de ventana con máscara superior/inferior sutil */
 .odo-window::before,
 .odo-window::after {

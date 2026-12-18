@@ -292,7 +292,7 @@
       });
     } else {
       // Línea/área: el trazo se retrae de derecha a izquierda y los puntos se apagan
-      const poly = clone.querySelector('.chart-line-poly, polyline');
+      const poly = clone.querySelector('.chart-line-poly, .ardeva-line-stroke, polyline');
       if (poly && poly.getTotalLength) {
         const len = poly.getTotalLength();
         poly.style.strokeDasharray = len;
@@ -329,14 +329,167 @@
     }, dur + 320);
   }
 
+  // ---------- Motor unificado de dibujo progresivo de líneas (V6.2) ----------
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function popLineDot(el) {
+    if (!el) return;
+    // Estado final subyacente ANTES del pop → al cancelar WAAPI queda visible y el hover/is-lit (CSS) funciona
+    el.style.opacity = '1';
+    el.style.transform = '';
+    el.style.transition = 'none';
+    if (el.animate) {
+      const a = el.animate([
+        { transform: 'scale(0)', opacity: 0 },
+        { transform: 'scale(1.28)', opacity: 1, offset: 0.7 },
+        { transform: 'scale(1)', opacity: 1 }
+      ], { duration: 240, easing: 'cubic-bezier(0.22,1.4,0.36,1)', fill: 'both' });
+      a.onfinish = () => { try { a.cancel(); } catch (e) {} el.style.transition = ''; };
+    } else {
+      el.style.transition = '';
+    }
+  }
+
+  function fadeTracer(tracer) {
+    if (!tracer) return;
+    if (tracer.animate) {
+      const a = tracer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+      a.onfinish = () => { try { tracer.remove(); } catch (e) {} };
+    } else {
+      tracer.remove();
+    }
+  }
+
+  // animateLineChart(svg, { duration, delay }) — dibujo rAF con dots sincronizados por vértice
+  function animateLineChart(svg, opts) {
+    opts = opts || {};
+    const stroke = svg.querySelector('.ardeva-line-stroke');
+    if (!stroke || typeof stroke.getTotalLength !== 'function') { finalizeLineChart(svg); return; }
+
+    const scale = timeScale();
+    const reducedMode = reduced() || scale === 0;
+    const dur = (opts.duration || 1900) * scale;
+    const delayMs = (opts.delay || 0) * scale;
+
+    // Cancelar animación previa del mismo SVG (re-entries, periodos, morphs)
+    if (svg._lineAnim) {
+      if (svg._lineAnim.raf) cancelAnimationFrame(svg._lineAnim.raf);
+      if (svg._lineAnim.tracer) fadeTracer(svg._lineAnim.tracer);
+      svg._lineAnim = null;
+    }
+
+    const dots = Array.from(svg.querySelectorAll('.ardeva-line-dot'));
+    const clipRect = svg.querySelector('.ardeva-area-clip-rect');
+    const vbW = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) || svg.clientWidth || 1000;
+
+    // Distancias acumuladas euclidianas por vértice (= longitud real del path de segmentos rectos)
+    const cum = [];
+    let acc = 0;
+    dots.forEach((d, i) => {
+      if (i === 0) { cum.push(0); return; }
+      const p0 = dots[i - 1], p1 = d;
+      acc += Math.hypot((parseFloat(p1.dataset.px) || 0) - (parseFloat(p0.dataset.px) || 0),
+                        (parseFloat(p1.dataset.py) || 0) - (parseFloat(p0.dataset.py) || 0));
+      cum.push(acc);
+    });
+
+    const totalLen = stroke.getTotalLength();
+
+    // Estado final inmediato (reduced-motion / sin duración)
+    if (reducedMode || dur <= 0) { finalizeLineChart(svg); return; }
+
+    // Trazador brillante montado en la punta de dibujo
+    let tracer = svg.querySelector('.ardeva-line-tracer');
+    if (!tracer) {
+      tracer = document.createElementNS(SVG_NS, 'circle');
+      tracer.setAttribute('class', 'ardeva-line-tracer');
+      tracer.setAttribute('r', '5.5');
+      const strokeColor = stroke.getAttribute('stroke') || '#10B981';
+      tracer.setAttribute('fill', strokeColor);
+      tracer.setAttribute('stroke', '#FAF9F5');
+      tracer.setAttribute('stroke-width', '1.6');
+      tracer.style.filter = `drop-shadow(0 0 6px ${strokeColor})`;
+      svg.appendChild(tracer);
+    }
+
+    // Frame 0 ANTES del primer paint: línea 100% oculta, área en 0, dots ocultos en su centro
+    stroke.style.strokeDasharray = `${totalLen} ${totalLen}`;
+    stroke.style.strokeDashoffset = String(totalLen);
+    dots.forEach(d => { d.style.opacity = '0'; d.style.transform = 'scale(0)'; d.style.transition = 'none'; });
+    if (clipRect) clipRect.setAttribute('width', '0');
+    tracer.setAttribute('opacity', '0');
+
+    const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * t); // easeInOutSine: cada cima y valle se siente
+    const popped = new Set();
+    const t0 = performance.now() + delayMs;
+
+    function frame(now) {
+      const state = svg._lineAnim;
+      if (!state) return; // cancelado externamente
+      const t = Math.min(1, Math.max(0, (now - t0) / dur));
+      const e = ease(t);
+      const drawn = totalLen * e;
+      stroke.style.strokeDashoffset = String(totalLen - drawn);
+      const tipPt = stroke.getPointAtLength(Math.max(0, Math.min(totalLen, drawn)));
+      tracer.setAttribute('cx', tipPt.x.toFixed(2));
+      tracer.setAttribute('cy', tipPt.y.toFixed(2));
+      tracer.setAttribute('opacity', t > 0 ? '1' : '0');
+      // Área pixel-locked bajo el trazo (nunca se adelanta ni se atrasa)
+      if (clipRect) clipRect.setAttribute('width', Math.max(0, tipPt.x).toFixed(1));
+      // Dots: pop exacto cuando la línea llega a su vértice
+      for (let i = 0; i < cum.length; i++) {
+        if (!popped.has(i) && drawn >= cum[i] - 0.5) {
+          popped.add(i);
+          popLineDot(dots[i]);
+        }
+      }
+      if (t < 1) {
+        state.raf = requestAnimationFrame(frame);
+      } else {
+        // Finalización limpia
+        stroke.style.strokeDasharray = 'none';
+        stroke.style.strokeDashoffset = '0';
+        if (clipRect) clipRect.setAttribute('width', String(vbW));
+        fadeTracer(tracer);
+        dots.forEach(d => { d.style.opacity = '1'; d.style.transform = ''; d.style.transition = ''; });
+        svg._lineAnim = null;
+      }
+    }
+
+    svg._lineAnim = { raf: requestAnimationFrame(frame), tracer };
+  }
+
+  function finalizeLineChart(svg) {
+    const stroke = svg.querySelector('.ardeva-line-stroke');
+    if (stroke) { stroke.style.strokeDasharray = 'none'; stroke.style.strokeDashoffset = '0'; }
+    const clipRect = svg.querySelector('.ardeva-area-clip-rect');
+    if (clipRect) clipRect.setAttribute('width', String((svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) || 1000));
+    svg.querySelectorAll('.ardeva-line-dot').forEach(d => { d.style.opacity = '1'; d.style.transform = ''; d.style.transition = ''; });
+    const tr = svg.querySelector('.ardeva-line-tracer');
+    if (tr) tr.remove();
+    if (svg._lineAnim && svg._lineAnim.raf) cancelAnimationFrame(svg._lineAnim.raf);
+    svg._lineAnim = null;
+  }
+
   // ---------- Entrada barras/línea ----------
   function initTrend(svg) {
     const scale = timeScale();
-    if (scale === 0 || reduced()) return;
     const mode = svg.dataset.chartSvg;
-    const sig = mode + ':' + svg.innerHTML.length + ':' + (svg.querySelector('.chart-bar-rect') ? svg.querySelectorAll('.chart-bar-rect').length : svg.querySelectorAll('.chart-line-dot').length);
+    const hasLineStroke = !!svg.querySelector('.ardeva-line-stroke');
+    // Firma estable: no depende de innerHTML (el motor muta estilos inline y re-dispararía el scan)
+    const probe = svg.querySelector('.summary-hit-col, .ardeva-line-dot, .chart-end-dot');
+    const probeKey = probe ? (probe.dataset.tipAmount || probe.dataset.px || probe.dataset.idx || '') : '';
+    const sig = mode + ':' + svg.querySelectorAll('.chart-bar-rect').length + ':' + svg.querySelectorAll('.chart-line-dot, .ardeva-line-dot').length + ':' + probeKey;
     if (svg.dataset.chartSig === sig) return;
     svg.dataset.chartSig = sig;
+
+    // Motor unificado de dibujo progresivo (Resumen línea + cualquier línea futura)
+    if (hasLineStroke) {
+      animateLineChart(svg, { duration: mode === 'area' ? 1700 : 1900 });
+      return;
+    }
+
+    if (scale === 0 || reduced()) return;
     svg.classList.add('chart-enter');
 
     // Línea: dibujo progresivo por longitud real del trazo
@@ -434,6 +587,7 @@
   CH.transitionChart = transitionChart;
   CH.scan = scan;
   CH.applyFocusVisual = applyFocusVisual;
+  CH.animateLineChart = animateLineChart;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

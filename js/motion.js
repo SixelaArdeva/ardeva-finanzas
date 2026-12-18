@@ -208,6 +208,8 @@
     const scope = root || document;
     scope.querySelectorAll('h1, h2, h3, .font-bold, .font-extrabold').forEach((el, i) => {
       if (el.dataset.swept) return;
+      // V6.2: nunca atenuar odómetros, tambores ni tarjetas de ritmo — deben verse nítidos siempre
+      if (el.dataset.animNum !== undefined || el.querySelector('.odo-window') || el.closest('.pace-block')) return;
       el.dataset.swept = '1';
       el.style.opacity = '0';
       el.style.transform = 'translateX(-12px)';
@@ -241,41 +243,12 @@
       }));
     });
 
-    // Cumulative area chart (Inicio) — línea dibuja + clip reveal del área + dot pop
+    // Cumulative area chart (Inicio) — motor unificado de dibujo progresivo V6.2
     scope.querySelectorAll('svg[data-chart-svg="area"]').forEach(svg => {
       if (svg.dataset.areaSeen) return;
       svg.dataset.areaSeen = '1';
-      const poly = svg.querySelector('.chart-line-poly');
-      const clip = svg.querySelector('.chart-area-clip');
-      const dot = svg.querySelector('.chart-end-dot');
-      const dur = 1400 * scale;
-      if (poly) {
-        const len = poly.getTotalLength ? poly.getTotalLength() : 1200;
-        poly.style.strokeDasharray = len;
-        poly.style.strokeDashoffset = len;
-        poly.style.transition = `stroke-dashoffset ${dur}ms cubic-bezier(0.22,1,0.36,1)`;
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          poly.style.strokeDashoffset = '0';
-          setTimeout(() => { poly.style.strokeDasharray = ''; poly.style.strokeDashoffset = ''; poly.style.transition = ''; }, dur + 120);
-        }));
-      }
-      if (clip) {
-        clip.style.clipPath = 'inset(0% 100% 0% 0%)';
-        clip.style.transition = `clip-path ${dur}ms cubic-bezier(0.22,1,0.36,1) ${150 * scale}ms`;
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          clip.style.clipPath = 'inset(0% 0% 0% 0%)';
-          setTimeout(() => { clip.style.clipPath = ''; clip.style.transition = ''; }, dur + 300);
-        }));
-      }
-      if (dot) {
-        dot.style.transform = 'scale(0)';
-        dot.style.transformBox = 'fill-box';
-        dot.style.transformOrigin = 'center';
-        dot.style.transition = `transform ${420 * scale}ms cubic-bezier(0.34,1.56,0.64,1) ${dur * 0.9}ms`;
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          dot.style.transform = 'scale(1)';
-          setTimeout(() => { dot.style.transition = ''; dot.style.transform = ''; }, dur + 200);
-        }));
+      if (window.ARDEVA_CHARTS && ARDEVA_CHARTS.animateLineChart && svg.querySelector('.ardeva-line-stroke')) {
+        ARDEVA_CHARTS.animateLineChart(svg, { duration: 1700 });
       }
     });
 
