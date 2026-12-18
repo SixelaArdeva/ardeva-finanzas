@@ -109,16 +109,10 @@
       }
     });
 
-    // Asegurar que todas las filas sin match aparezcan
-    document.querySelectorAll('.donut-legend-row:not(.leg-in)').forEach((r, i) => {
-      setTimeout(() => r.classList.add('leg-in'), sorted.length * 260 * scale + i * 50);
-    });
-  }
-
-  function ensureLegend() {
-    document.querySelectorAll('.donut-legend-row:not(.leg-in)').forEach((r, i) => {
-      setTimeout(() => r.classList.add('leg-in'), i * 30);
-    });
+    // Remate: cualquier fila de leyenda sin segmento aparece al final de la secuencia
+    setTimeout(() => {
+      document.querySelectorAll('.donut-legend-row:not(.leg-in)').forEach(r => r.classList.add('leg-in'));
+    }, sorted.length * 320 * scale + 700 * scale);
   }
 
   // ---------- Foco dona ----------
@@ -277,7 +271,6 @@
     const scope = root || document;
     scope.querySelectorAll('svg[data-chart-svg="donut"]').forEach(initDonut);
     scope.querySelectorAll('svg[data-chart-svg="bar"], svg[data-chart-svg="line"]').forEach(initTrend);
-    ensureLegend();
     const d = scope.querySelector('svg[data-chart-svg="donut"]');
     if (d && d.dataset.totalValue === undefined) {
       const tv = document.getElementById('donut-center-value');

@@ -409,12 +409,13 @@
 
       const scale = getTimeScale();
       const reducedMode = reduced() || scale === 0;
+      // swap ≈ fin de la escena CSS para que la cortinilla completa se vea
       const timings = {
-        inicio: { swap: reducedMode ? 0 : Math.round(200 * scale), total: reducedMode ? 150 : Math.round(700 * scale) },
-        cuentas: { swap: reducedMode ? 0 : Math.round(1050 * scale), total: reducedMode ? 150 : Math.round(2100 * scale) },
-        resumen: { swap: reducedMode ? 0 : Math.round(950 * scale), total: reducedMode ? 150 : Math.round(1900 * scale) },
-        presupuesto: { swap: reducedMode ? 0 : Math.round(1100 * scale), total: reducedMode ? 150 : Math.round(2200 * scale) },
-        metas: { swap: reducedMode ? 0 : Math.round(1000 * scale), total: reducedMode ? 150 : Math.round(2000 * scale) },
+        inicio: { swap: reducedMode ? 0 : Math.round(500 * scale), total: reducedMode ? 150 : Math.round(750 * scale) },
+        cuentas: { swap: reducedMode ? 0 : Math.round(2000 * scale), total: reducedMode ? 150 : Math.round(2350 * scale) },
+        resumen: { swap: reducedMode ? 0 : Math.round(1700 * scale), total: reducedMode ? 150 : Math.round(2050 * scale) },
+        presupuesto: { swap: reducedMode ? 0 : Math.round(2100 * scale), total: reducedMode ? 150 : Math.round(2450 * scale) },
+        metas: { swap: reducedMode ? 0 : Math.round(1800 * scale), total: reducedMode ? 150 : Math.round(2150 * scale) },
       };
       const t = timings[nextTab] || timings.inicio;
 

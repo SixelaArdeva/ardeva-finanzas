@@ -105,15 +105,6 @@ button:active::after,
   to { opacity: 0; transform: translateX(24px); }
 }
 
-/* --- Fila de movimiento recién agregada: destello suave --- */
-.tx-flash {
-  animation: ardevaTxFlash 900ms ease both;
-}
-@keyframes ardevaTxFlash {
-  0% { background-color: color-mix(in srgb, var(--ardeva-accent, #059669) 22%, transparent); }
-  100% { background-color: transparent; }
-}
-
 /* --- Splash de apertura --- */
 #ardeva-splash {
   position: fixed;
@@ -180,7 +171,7 @@ button:active::after,
     transition-duration: 0.01ms !important;
   }
   #modal-root:not(.hidden), #modal-root:not(.hidden) #modal-card,
-  #toast-root > *, .tx-flash,
+  #toast-root > *,
   #ardeva-splash .splash-logo, #ardeva-splash .splash-word {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
@@ -189,7 +180,6 @@ button:active::after,
 body.reduced-motion #modal-root:not(.hidden),
 body.reduced-motion #modal-root:not(.hidden) #modal-card,
 body.reduced-motion #toast-root > *,
-body.reduced-motion .tx-flash,
 body.reduced-motion #ardeva-splash .splash-logo,
 body.reduced-motion #ardeva-splash .splash-word {
   animation-duration: 0.01ms !important;
@@ -200,18 +190,9 @@ body.reduced-motion [data-action]:active:not(:disabled) {
   transform: none;
 }
 
-/* ===== ARDEVA · M2 — Pantalla viva ===== */
+/* ===== ARDEVA · M2 — Banner de bienvenida de mes + filas cartola ===== */
 
-/* Barrido de letras en títulos clave */
-.anim-text-sweep {
-  clip-path: inset(0 100% 0 0);
-  animation: ardevaTextSweep 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes ardevaTextSweep {
-  to { clip-path: inset(0 0 0 0); }
-}
-
-/* Filas de movimientos: entran de abajo con stagger */
+/* Filas de la revisión de cartola: entran de abajo con stagger */
 .anim-row-up {
   opacity: 0;
   transform: translateY(14px);
@@ -220,60 +201,6 @@ body.reduced-motion [data-action]:active:not(:disabled) {
 }
 @keyframes ardevaRowUp {
   to { opacity: 1; transform: translateY(0); }
-}
-
-/* Barras del flujo de 6 meses: crecen desde la línea base */
-.anim-bar-grow {
-  transform-origin: bottom;
-  transform: scaleY(0);
-  animation: ardevaBarGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--stagger-i, 0) * 45ms);
-}
-@keyframes ardevaBarGrow {
-  to { transform: scaleY(1); }
-}
-
-/* Curva de área: dibujo de línea + reveal de relleno + pop del punto */
-.anim-area-fill {
-  clip-path: inset(0 100% 0 0);
-  animation: ardevaAreaFill 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes ardevaAreaFill {
-  to { clip-path: inset(0 0 0 0); }
-}
-.anim-line-draw {
-  stroke-dasharray: 1200;
-  stroke-dashoffset: 1200;
-  animation: ardevaLineDraw 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes ardevaLineDraw {
-  to { stroke-dashoffset: 0; }
-}
-.anim-point-pop {
-  transform-origin: center;
-  transform: scale(0);
-  animation: ardevaPointPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 560ms both;
-}
-@keyframes ardevaPointPop {
-  to { transform: scale(1); }
-}
-
-/* Barra de ritmo: llenado tipo carga (el ancho lo maneja JS inline) */
-.anim-pace-fill {
-  transition: width 550ms cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-/* Latido cardíaco sutil para presupuesto excedido (1... 2...) */
-.pace-heartbeat .anim-pace-fill,
-.pace-heartbeat [data-pace-exceeded] {
-  animation: ardevaHeartbeat 1.15s ease-in-out infinite;
-}
-@keyframes ardevaHeartbeat {
-  0%, 100% { transform: scale(1); filter: brightness(1); }
-  12% { transform: scale(1.045); filter: brightness(1.25); }
-  24% { transform: scale(1); filter: brightness(1); }
-  36% { transform: scale(1.035); filter: brightness(1.18); }
-  48% { transform: scale(1); filter: brightness(1); }
 }
 
 /* Banner de bienvenida de mes (glassmorphism, no bloquea) */
@@ -314,18 +241,13 @@ body.reduced-motion [data-action]:active:not(:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anim-text-sweep, .anim-row-up, .anim-bar-grow, .anim-area-fill,
-  .anim-line-draw, .anim-point-pop, .anim-pace-fill, .pace-heartbeat .anim-pace-fill,
-  .pace-heartbeat [data-pace-exceeded], #ardeva-month-banner {
+  .anim-row-up, #ardeva-month-banner {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }
-body.reduced-motion .anim-text-sweep, body.reduced-motion .anim-row-up,
-body.reduced-motion .anim-bar-grow, body.reduced-motion .anim-area-fill,
-body.reduced-motion .anim-line-draw, body.reduced-motion .anim-point-pop,
-body.reduced-motion .anim-pace-fill, body.reduced-motion #ardeva-month-banner {
+body.reduced-motion .anim-row-up, body.reduced-motion #ardeva-month-banner {
   animation-duration: 0.01ms !important;
   animation-delay: 0ms !important;
   transition-duration: 0.01ms !important;
@@ -512,14 +434,6 @@ body.reduced-motion .anim-pace-fill, body.reduced-motion #ardeva-month-banner {
 @keyframes ardevaRipple {
   to { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
 }
-.scene-target-hit { animation: ardevaTargetHit 300ms ease-out 700ms both; }
-@keyframes ardevaTargetHit {
-  0% { transform: scale(1); }
-  35% { transform: scale(0.92); }
-  70% { transform: scale(1.04); }
-  100% { transform: scale(1); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   #ardeva-tab-stage, .ardeva-scene, .scene-card, .scene-bar, .scene-ring,
   .scene-dart, .scene-ripple, .scene-budget-word, .sweep-panel,
@@ -540,154 +454,10 @@ body.reduced-motion .ardeva-scene-cuentas .scene-wipe {
   transition-duration: 0.01ms !important;
 }
 
-/* ===== ARDEVA · M4 — Dona secuencial, foco, tooltips y morphing ===== */
-
-/* Dona: gap visual entre segmentos + glow en hover */
-.donut-seg {
-  transition: stroke-dashoffset 620ms cubic-bezier(0.22, 1, 0.36, 1),
-              stroke-width 220ms ease, opacity 220ms ease, filter 220ms ease;
-}
-.donut-seg:hover {
-  filter: brightness(1.15) saturate(1.1);
-}
-.donut-seg.is-dim { opacity: 0.22; filter: saturate(0.25); }
-.donut-seg.is-active { stroke-width: 30; }
-svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; filter: saturate(0.25); }
-
-/* Filas de leyenda: aparecen sincronizadas con cada color (~40ms después) */
-.donut-legend-row {
-  opacity: 0;
-  transform: translateX(-8px);
-  transition: opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-              background-color 150ms ease, opacity 200ms ease;
-}
-.donut-legend-row.leg-in { opacity: 1; transform: translateX(0); }
-.donut-legend-row.is-dim { opacity: 0.3; filter: saturate(0.3); }
-.donut-legend-row.is-active { background-color: rgba(127, 127, 127, 0.12); }
-
-/* Tooltip flotante de gráficas */
-#ardeva-chart-tooltip {
-  position: fixed;
-  z-index: 10000;
-  pointer-events: none;
-  max-width: 240px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(36, 34, 31, 0.94);
-  color: #faf9f5;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-  opacity: 0;
-  transform: translateY(6px) scale(0.96);
-  transition: opacity 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-#ardeva-chart-tooltip.tip-on { opacity: 1; transform: translateY(0) scale(1); }
-#ardeva-chart-tooltip::after {
-  content: '';
-  position: absolute; left: 50%; bottom: -5px;
-  width: 10px; height: 10px;
-  background: inherit;
-  transform: translateX(-50%) rotate(45deg);
-  border-radius: 2px;
-}
-.dark #ardeva-chart-tooltip {
-  background: rgba(241, 245, 249, 0.96);
-  color: #13171d;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-}
-
-/* Barras y puntos: micro-aumento al hover */
-[data-chart-svg] .chart-bar-rect,
-[data-chart-svg] .chart-line-dot {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, filter 180ms ease;
-  transform-box: fill-box;
-  transform-origin: bottom center;
-}
-[data-chart-svg] .chart-bar-rect:hover,
-[data-chart-svg] .chart-bar-rect.tip-hot {
-  transform: scaleY(1.06);
-  filter: brightness(1.18);
-}
-[data-chart-svg] .chart-line-dot {
-  transform-origin: center;
-  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 180ms ease;
-}
-[data-chart-svg] .chart-line-dot:hover,
-[data-chart-svg] .chart-line-dot.tip-hot {
-  transform: scale(1.7);
-}
-[data-chart-svg] .chart-line-dot.tip-hot::after {
-  content: '';
-  position: absolute; inset: -7px; border-radius: 50%;
-  border: 2px solid currentColor; opacity: 0.5;
-  animation: ardevaHalo 600ms ease-out infinite;
-}
-@keyframes ardevaHalo {
-  from { transform: scale(0.6); opacity: 0.6; }
-  to { transform: scale(1.5); opacity: 0; }
-}
-
-/* Entrada de gráficas nuevas (post morph / cambio de datos) */
-.chart-enter .chart-bar-rect {
-  animation: ardevaBarGrowM4 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--bar-i, 0) * 40ms);
-}
-@keyframes ardevaBarGrowM4 {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
-}
-.chart-enter .chart-line-dot {
-  animation: ardevaPointPopM4 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  animation-delay: calc(500ms + var(--dot-i, 0) * 45ms);
-}
-@keyframes ardevaPointPopM4 {
-  from { transform: scale(0); }
-  to { transform: scale(1); }
-}
-
-/* Panel de detalle de categoría enfocada */
-.cat-focus-panel {
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: max-height 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, margin 380ms ease;
-  margin-top: 0;
-}
-.cat-focus-panel.open {
-  max-height: 480px;
-  opacity: 1;
-  margin-top: 14px;
-}
-.cat-focus-panel .panel-inner { padding-top: 4px; }
-
-/* Morph clone del gráfico saliente */
-#ardeva-chart-morph {
-  position: fixed;
-  z-index: 9995;
-  pointer-events: none;
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease;
-}
-#ardeva-chart-morph.morph-out {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .donut-seg, .donut-legend-row, .chart-bar-rect, .chart-line-dot,
-  .chart-enter .chart-bar-rect, .chart-enter .chart-line-poly,
-  .chart-enter .chart-line-dot, .cat-focus-panel, #ardeva-chart-morph,
-  #ardeva-chart-tooltip { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
-body.reduced-motion .donut-seg, body.reduced-motion .donut-legend-row,
-body.reduced-motion .chart-bar-rect, body.reduced-motion .chart-line-dot,
-body.reduced-motion .cat-focus-panel, body.reduced-motion #ardeva-chart-morph,
-body.reduced-motion #ardeva-chart-tooltip { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-
 /* ===== ARDEVA · M5 — Tanque con oleaje, tensión y presupuesto reventado ===== */
 /* (sobrescrito por F5-3 — visor fluido Satisfactory) */
-body.reduced-motion .budget-liquid, body.reduced-motion .budget-waves .wave-a,
-body.reduced-motion .budget-waves .wave-b, body.reduced-motion .budget-limit-sphere .budget-sphere-svg,
+body.reduced-motion .budget-liquid, body.reduced-motion .budget-waves .wave-front,
+body.reduced-motion .budget-waves .wave-back, body.reduced-motion .budget-limit-sphere .budget-sphere-svg,
 body.reduced-motion .budget-cracks, body.reduced-motion .budget-exploded-sphere .budget-sphere-svg,
 body.reduced-motion .budget-over-pulse { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 
@@ -1093,6 +863,7 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
   margin-top: 16px;
 }
 .cat-focus-panel .panel-inner {
+  padding-top: 4px;
   transform: translateY(12px);
   transition: transform 400ms cubic-bezier(0.22,1,0.36,1);
 }
@@ -1214,8 +985,8 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
 
 @media (prefers-reduced-motion: reduce) {
   .donut-seg, .donut-legend-row, .cat-focus-panel, .cat-focus-panel .panel-inner,
-  .cat-focus-panel .space-y-1\.5 > div, #ardeva-chart-morph,
-  .chart-enter .chart-bar-rect, .chart-enter .chart-line-poly, .chart-enter .chart-line-dot {
+  .cat-focus-panel .space-y-1\.5 > div, #ardeva-chart-morph, #ardeva-chart-tooltip,
+  .chart-enter .chart-bar-rect, .chart-enter .chart-line-dot {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1224,7 +995,8 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
 body.reduced-motion .donut-seg, body.reduced-motion .donut-legend-row,
 body.reduced-motion .cat-focus-panel, body.reduced-motion .cat-focus-panel .panel-inner,
 body.reduced-motion .cat-focus-panel .space-y-1\.5 > div, body.reduced-motion #ardeva-chart-morph,
-body.reduced-motion .chart-enter .chart-bar-rect, body.reduced-motion .chart-enter .chart-line-poly,
+body.reduced-motion #ardeva-chart-tooltip,
+body.reduced-motion .chart-enter .chart-bar-rect,
 body.reduced-motion .chart-enter .chart-line-dot {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
