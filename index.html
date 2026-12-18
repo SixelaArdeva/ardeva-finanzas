@@ -896,12 +896,14 @@
         const cutoffDay = isCurrentMonth ? Math.min(totalDays, now.getDate()) : (isPastMonth ? totalDays : 1);
 
         const dailyExpenses = new Array(totalDays + 1).fill(0);
+        const dailyCounts = new Array(totalDays + 1).fill(0);
         const list = getMonthTransactions(year, monthIndex);
         for (const tx of list) {
           if (tx.type !== 'expense') continue;
           const day = Number(String(tx.dateYMD || '').slice(8, 10));
           if (day >= 1 && day <= totalDays) {
             dailyExpenses[day] += Number(tx.amount) || 0;
+            dailyCounts[day] += 1;
           }
         }
 
@@ -909,7 +911,7 @@
         let running = 0;
         for (let d = 1; d <= cutoffDay; d++) {
           running += dailyExpenses[d];
-          points.push({ day: d, value: running });
+          points.push({ day: d, value: running, daily: dailyExpenses[d], count: dailyCounts[d] });
         }
 
         const totalExpenseSoFar = running;
@@ -1660,12 +1662,12 @@
           const expY = padT + plotH - expH;
           return `
             <g>
-              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx - barW - 1.5}" y="${incY}" width="${barW}" height="${incH}" rx="4" fill="#059669" opacity="${item.isSelected ? '1' : '0.68'}"
+              <rect class="flow-bar" data-flow-bar="${idx}" data-flow-month="${esc(item.label)} ${item.year}" data-flow-inc="${item.income}" data-flow-exp="${item.expense}" x="${cx - barW - 1.5}" y="${incY}" width="${barW}" height="${incH}" rx="4" fill="#059669" opacity="${item.isSelected ? '1' : '0.68'}"
                 data-tip-title="${esc(MONTHS_ES[item.month] || item.label)} ${item.year}"
                 data-tip-kind="Ingresos del mes"
                 data-tip-amount="${esc(formatCLP(item.income, { suffix: true }))}">
               </rect>
-              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx + 1.5}" y="${expY}" width="${barW}" height="${expH}" rx="4" fill="#e11d48" opacity="${item.isSelected ? '1' : '0.68'}"
+              <rect class="flow-bar" data-flow-bar="${idx}" data-flow-month="${esc(item.label)} ${item.year}" data-flow-inc="${item.income}" data-flow-exp="${item.expense}" x="${cx + 1.5}" y="${expY}" width="${barW}" height="${expH}" rx="4" fill="#e11d48" opacity="${item.isSelected ? '1' : '0.68'}"
                 data-tip-title="${esc(MONTHS_ES[item.month] || item.label)} ${item.year}"
                 data-tip-kind="Gastos del mes"
                 data-tip-amount="${esc(formatCLP(item.expense, { suffix: true }))}">
@@ -1733,6 +1735,18 @@
         const strokePath = curve.points.length
           ? 'M ' + curve.points.map(p => `${xForDay(p.day).toFixed(1)} ${yForVal(p.value).toFixed(1)}`).join(' L ')
           : '';
+        // V6.4 · Hitboxes por día: columna completa por cada punto de la curva (scrubbing exacto)
+        const stepX = plotW / Math.max(1, curve.totalDays - 1);
+        const curveHits = curve.points.map(p => {
+          const hx = xForDay(p.day);
+          const hy = yForVal(p.value);
+          const hx1 = Math.max(padL, hx - stepX / 2);
+          const hx2 = Math.min(w - padR, hx + stepX / 2);
+          const dateLabel = `${p.day} de ${MONTHS_ES[ui.viewMonth].toLowerCase()}`;
+          return `<rect class="inicio-curve-hit" x="${hx1.toFixed(1)}" y="0" width="${(hx2 - hx1).toFixed(1)}" height="${h}" fill="#000" fill-opacity="0" pointer-events="all"
+            data-day="${p.day}" data-cum="${p.value}" data-daily="${p.daily}" data-count="${p.count}" data-budget="${budget}"
+            data-x="${hx.toFixed(1)}" data-y="${hy.toFixed(1)}" data-label="${esc(dateLabel)}" data-total-days="${curve.totalDays}" data-accent="${accent.hex}"/>`;
+        }).join('');
         return `
           <svg viewBox="0 0 ${w} ${h}" class="w-full h-36 text-paper-700 dark:text-slate-300" data-chart-svg="area" role="img" aria-label="Curva de gastos frente a presupuesto">
             <defs>
@@ -1746,15 +1760,13 @@
             ${areaPath ? `<g clip-path="url(#${clipId})"><path class="ardeva-area-fill chart-area-fill" d="${areaPath}" fill="url(#budgetFillGrad)" /></g>` : ''}
             ${budgetLine}
             ${strokePath ? `<path class="ardeva-line-stroke" d="${strokePath}" fill="none" stroke="${accent.hex}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray:4000;stroke-dashoffset:4000" />` : ''}
-            ${curve.points.length > 0 ? `<polyline points="${linePts} ${lastX.toFixed(1)},${(padT + plotH).toFixed(1)}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke"
-              data-tip-title="Gasto acumulado · ${MONTHS_ES[ui.viewMonth]} ${ui.viewYear}"
-              data-tip-kind="Al día ${lastPt.day} de ${curve.totalDays}"
-              data-tip-amount="${esc(formatCLP(lastPt.value, { suffix: true }))}"
-              data-tip-count="${curve.points.length} ${curve.points.length === 1 ? 'día con gasto' : 'días con gasto'}"
-              data-tip-delta="${curve.isCurrentMonth && budget > 0 ? (lastPt.value > budget ? `Pasado por ${formatCLP(lastPt.value - budget)}` : `Quedan ${formatCLP(budget - lastPt.value)}`) : ''}">` : ''}
             ${curve.isCurrentMonth && lastPt.day < curve.totalDays ? `<line x1="${lastX.toFixed(1)}" y1="${lastY.toFixed(1)}" x2="${endX.toFixed(1)}" y2="${projY.toFixed(1)}" stroke="${accent.hex}" stroke-width="2" stroke-dasharray="4 4" opacity="0.7" />` : ''}
             <circle class="chart-end-dot ardeva-line-dot" cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="4.5" fill="#FAF9F5" stroke="${accent.hex}" stroke-width="2.5" data-px="${lastX.toFixed(1)}" data-py="${lastY.toFixed(1)}" style="opacity:0;transform:scale(0);transform-box:fill-box;transform-origin:center" />
             ${xLabels}
+            <line class="summary-hover-guide" x1="0" x2="0" y1="${padT}" y2="${padT + plotH}" pointer-events="none" />
+            <circle class="inicio-scrub-halo" cx="0" cy="0" r="10" fill="none" stroke="${accent.hex}" stroke-width="1.6" pointer-events="none" />
+            <circle class="inicio-scrub-dot" cx="0" cy="0" r="4.5" fill="${accent.hex}" stroke="#FAF9F5" stroke-width="1.6" style="filter:drop-shadow(0 0 5px ${accent.hex})" pointer-events="none" />
+            ${curveHits}
           </svg>
         `;
       }

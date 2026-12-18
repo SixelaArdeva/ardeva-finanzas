@@ -90,10 +90,34 @@
     };
   }
 
+  // V6.4: formato CLP local es-CL para tooltips compuestos (formatCLP vive en el IIFE principal)
+  function clp(v, opts) {
+    opts = opts || {};
+    const n = Math.round(Number(v) || 0);
+    const s = Math.abs(n).toLocaleString('es-CL');
+    let p = '$';
+    if (n < 0) p = '-$';
+    else if (opts.sign && n > 0) p = '+$';
+    return p + s + (opts.suffix ? ' CLP' : '');
+  }
+
   // ---------- Hitboxes de columna: highlight + guía + halo + tooltip anclado ----------
   let activeHit = null;
   let haloEl = null;
+  function clearCurveHit() {
+    if (!activeCurveSvg) return;
+    const svg = activeCurveSvg;
+    const guide = svg.querySelector('.summary-hover-guide');
+    if (guide) guide.classList.remove('is-on');
+    const dot = svg.querySelector('.inicio-scrub-dot');
+    const halo = svg.querySelector('.inicio-scrub-halo');
+    if (dot) dot.setAttribute('opacity', '0');
+    if (halo) halo.classList.remove('is-on');
+    activeCurveSvg = null;
+  }
+  let activeCurveSvg = null;
   function clearHit() {
+    clearCurveHit();
     if (activeHit) {
       const svg = activeHit.svg;
       svg.querySelectorAll('.is-lit').forEach(el => el.classList.remove('is-lit'));
@@ -122,27 +146,7 @@
 
     // Modo barras: aura "pálpito" expandida 3px (solo arriba, jamás bajo $0) + dim de hermanas
     if (mode === 'bar' && target) {
-      let pulse = svg._barPulse;
-      if (!pulse) {
-        pulse = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        pulse.setAttribute('class', 'summary-bar-pulse');
-        pulse.setAttribute('pointer-events', 'none');
-        svg._barPulse = pulse;
-      }
-      const bx = parseFloat(target.getAttribute('x')) || 0;
-      const by = parseFloat(target.getAttribute('y')) || 0;
-      const bw = parseFloat(target.getAttribute('width')) || 0;
-      const bh = parseFloat(target.getAttribute('height')) || 0;
-      pulse.setAttribute('x', (bx - 3).toFixed(1));
-      pulse.setAttribute('y', Math.max(0, by - 3).toFixed(1));
-      pulse.setAttribute('width', (bw + 6).toFixed(1));
-      pulse.setAttribute('height', (bh + 3).toFixed(1)); // +3 solo arriba: el fondo queda en la baseline
-      pulse.setAttribute('rx', '7');
-      pulse.setAttribute('fill', target.getAttribute('fill') || '#10B981');
-      pulse.setAttribute('opacity', '0.5');
-      const firstBar = svg.querySelector('.chart-bar-rect');
-      if (firstBar) svg.insertBefore(pulse, firstBar); // detrás de todas las barras
-      else svg.appendChild(pulse);
+      placeBarPulse(svg, target);
       svg.querySelectorAll('.chart-bar-rect').forEach(b => b.classList.toggle('is-dim', b !== target));
       accent = target.getAttribute('fill');
     }
@@ -182,6 +186,110 @@
     }
     const pt = svgPointToScreen(svg, isNaN(ax) ? 0 : ax, isNaN(ay) ? 0 : ay);
     showTip(tipHtmlFor(col), pt.x, pt.y, accent);
+  }
+
+  // Aura "pálpito" detrás de una barra (Resumen barras y Flujo de 6 meses)
+  function placeBarPulse(svg, target) {
+    let pulse = svg._barPulse;
+    if (!pulse || pulse.parentNode !== svg) {
+      pulse = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      pulse.setAttribute('class', 'summary-bar-pulse');
+      pulse.setAttribute('pointer-events', 'none');
+      svg._barPulse = pulse;
+    }
+    const bx = parseFloat(target.getAttribute('x')) || 0;
+    const by = parseFloat(target.getAttribute('y')) || 0;
+    const bw = parseFloat(target.getAttribute('width')) || 0;
+    const bh = parseFloat(target.getAttribute('height')) || 0;
+    pulse.setAttribute('x', (bx - 3).toFixed(1));
+    pulse.setAttribute('y', Math.max(0, by - 3).toFixed(1));
+    pulse.setAttribute('width', (bw + 6).toFixed(1));
+    pulse.setAttribute('height', (bh + 3).toFixed(1)); // +3 solo arriba: el fondo queda en la baseline
+    pulse.setAttribute('rx', '6');
+    pulse.setAttribute('fill', target.getAttribute('fill') || '#10B981');
+    pulse.setAttribute('opacity', '0.5');
+    // Insertar detrás de la primera barra: las .flow-bar viven dentro de <g>, hay que subir al hijo directo del svg
+    let anchor = svg.querySelector('.chart-bar-rect, .flow-bar');
+    while (anchor && anchor.parentNode !== svg) anchor = anchor.parentNode;
+    if (anchor) svg.insertBefore(pulse, anchor);
+    else svg.appendChild(pulse);
+  }
+
+  // ---------- V6.4 · Scrubbing día a día en la curva de Inicio ----------
+  function curveTipHtml(col) {
+    const d = col.dataset || {};
+    const day = +d.day || 0, total = +d.totalDays || 0;
+    const cum = +d.cum || 0, daily = +d.daily || 0, cnt = +d.count || 0, budget = +d.budget || 0;
+    let h = '<div class="tip-accent-line"></div>';
+    h += `<div class="tip-head"><span class="tip-dot"></span><span class="tip-title">${d.label || ''}</span></div>`;
+    h += `<div class="tip-kind">Día ${day} de ${total} · Acumulado</div>`;
+    h += `<div class="tip-amount">${clp(cum, { suffix: true })}</div>`;
+    h += daily > 0
+      ? `<div class="tip-count">+${clp(daily)} ese día · ${cnt} ${cnt === 1 ? 'movimiento' : 'movimientos'}</div>`
+      : `<div class="tip-count">Sin gastos ese día · curva estable</div>`;
+    if (budget > 0) {
+      if (cum <= budget) h += `<div class="tip-delta tip-delta-pos">Quedan ${clp(budget - cum)} de tu presupuesto</div>`;
+      else h += `<div class="tip-delta tip-delta-neg">Excedido en ${clp(cum - budget)} ese día</div>`;
+    }
+    return h;
+  }
+
+  function applyCurveHit(col) {
+    const svg = col.closest('svg');
+    if (!svg) return;
+    clearHit();
+    activeCurveSvg = svg;
+    const x = parseFloat(col.dataset.x) || 0;
+    const y = parseFloat(col.dataset.y) || 0;
+    // Guía vertical + scrubber dot/halo deslizándose al punto exacto de la curva
+    const guide = svg.querySelector('.summary-hover-guide');
+    if (guide) {
+      guide.setAttribute('x1', x.toFixed(1));
+      guide.setAttribute('x2', x.toFixed(1));
+      guide.classList.add('is-on');
+    }
+    const dot = svg.querySelector('.inicio-scrub-dot');
+    const halo = svg.querySelector('.inicio-scrub-halo');
+    if (dot) {
+      dot.setAttribute('cx', x.toFixed(1));
+      dot.setAttribute('cy', y.toFixed(1));
+      dot.setAttribute('opacity', '1');
+    }
+    if (halo) {
+      halo.setAttribute('cx', x.toFixed(1));
+      halo.setAttribute('cy', y.toFixed(1));
+      halo.classList.add('is-on');
+    }
+    // Tooltip clavado al punto exacto de la curva (getScreenCTM)
+    const pt = svgPointToScreen(svg, x, y);
+    showTip(curveTipHtml(col), pt.x, pt.y, col.dataset.accent || '#d97706');
+  }
+
+  // ---------- V6.4 · Barras de flujo de 6 meses (Ingresos/Gastos/Flujo neto) ----------
+  function flowTipHtml(bar) {
+    const d = bar.dataset || {};
+    const inc = +d.flowInc || 0, exp = +d.flowExp || 0, net = inc - exp;
+    let h = '<div class="tip-accent-line"></div>';
+    h += `<div class="tip-head"><span class="tip-dot"></span><span class="tip-title">${d.flowMonth || ''}</span></div>`;
+    h += `<div class="tip-kind">Flujo del mes</div>`;
+    h += `<div class="tip-amount">${net >= 0 ? '+' : ''}${clp(net, { suffix: true })}</div>`;
+    h += `<div class="tip-count">Ingresos ${clp(inc, { suffix: true })} · Gastos ${clp(exp, { suffix: true })}</div>`;
+    return h;
+  }
+
+  function applyFlowHit(bar) {
+    const svg = bar.closest('svg');
+    if (!svg) return;
+    clearHit();
+    activeHit = { svg, col: bar, idx: bar.dataset.flowBar };
+    placeBarPulse(svg, bar);
+    const bx = parseFloat(bar.getAttribute('x')) || 0;
+    const by = parseFloat(bar.getAttribute('y')) || 0;
+    const bw = parseFloat(bar.getAttribute('width')) || 0;
+    const bh = parseFloat(bar.getAttribute('height')) || 0;
+    const ay = bh < 10 ? by - 6 : by; // barras de $0: anclar apenas sobre la base
+    const pt = svgPointToScreen(svg, bx + bw / 2, ay);
+    showTip(flowTipHtml(bar), pt.x, pt.y, bar.getAttribute('fill'));
   }
 
   // ---------- Dona: secuencial con leyenda sincronizada ----------
@@ -619,6 +727,13 @@
 
   // ---------- Delegación ----------
   function onOver(e) {
+    // 0) V6.4: hitboxes por día de la curva de Inicio (scrubbing exacto)
+    const curveHit = e.target.closest && e.target.closest('.inicio-curve-hit');
+    if (curveHit) { applyCurveHit(curveHit); return; }
+    // 0b) V6.4: barras de flujo de 6 meses (tooltip mes completo + pulso)
+    const flowBar = e.target.closest && e.target.closest('.flow-bar');
+    if (flowBar) { applyFlowHit(flowBar); return; }
+
     // 1) Hitbox de columna de tendencia: highlight + guía + tooltip anclado al dato
     const hit = e.target.closest && e.target.closest('.summary-hit-col');
     if (hit) { applyHit(hit); return; }
@@ -641,6 +756,24 @@
     }
   }
   function onOut(e) {
+    // V6.4: salida de hitbox de curva — si entra a otra columna del mismo SVG, applyCurveHit se encarga
+    const curveHit = e.target.closest && e.target.closest('.inicio-curve-hit');
+    if (curveHit) {
+      const rel = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.inicio-curve-hit');
+      if (rel && rel.closest('svg') === curveHit.closest('svg')) return;
+      clearCurveHit();
+      hideTip();
+      return;
+    }
+    // V6.4: salida de barra de flujo — misma lógica entre barras del mismo mes
+    const flowBar = e.target.closest && e.target.closest('.flow-bar');
+    if (flowBar) {
+      const rel = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.flow-bar');
+      if (rel && rel.closest('svg') === flowBar.closest('svg')) return;
+      clearHit();
+      hideTip();
+      return;
+    }
     // Salida de hitbox: si el puntero entra a otra columna del mismo SVG, applyHit se encarga
     const hit = e.target.closest && e.target.closest('.summary-hit-col');
     if (hit) {
@@ -669,7 +802,7 @@
   function onMove(e) {
     // Tooltip sigue al cursor SOLO en elementos genéricos (nunca en hitcols ya ancladas al dato)
     const t = e.target.closest && e.target.closest('[data-tip-title], [data-tip-label]');
-    if (t && !t.classList.contains('summary-hit-col') && tip && tip.classList.contains('tip-on')) {
+    if (t && !t.classList.contains('summary-hit-col') && !t.classList.contains('flow-bar') && !t.classList.contains('inicio-curve-hit') && tip && tip.classList.contains('tip-on')) {
       showTip(tipHtmlFor(t), e.clientX, e.clientY);
     }
   }

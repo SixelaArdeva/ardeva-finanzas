@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 6,
-    fix: 3,
-    tag: 'v6 · fix 6.3',
-    shortTag: 'v6.3',
+    fix: 4,
+    tag: 'v6 · fix 6.4',
+    shortTag: 'v6.4',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v6 · fix 6.4', summary: 'Curva Gastos vs Presupuesto de Inicio interactiva día a día con scrubber pulsante y tooltips exactos por fecha + engranajes trapezoidales engranados sin superposición en Metas + barras de flujo de 6 meses con pulso y pace bar a prueba de cortes.' },
       { ver: 'v6 · fix 6.3', summary: 'Tooltips clavados con getScreenCTM pixel-exact, línea de acento y punto de estado por color, delta semántico en Gastos y pálpito sutil en Barras y Dona.' },
       { ver: 'v6 · fix 6.2', summary: 'Motor de dibujo progresivo sincronizado para gráficas lineales: trazador luminoso, área pixel-locked y dots que aparecen en el instante exacto de cada vértice + nitidez garantizada en Inicio.' },
       { ver: 'v6 · fix 6.1', summary: 'Fix saltos de transform-origin en puntos/barras SVG, hitboxes de columna completa para puntos bajos, flecha de tooltip pixel-perfect y tema oscuro/claro unificado.' },

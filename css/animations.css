@@ -696,6 +696,28 @@ svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; fil
 }
 .summary-hover-guide.is-on { opacity: 0.45; }
 
+/* ===== ARDEVA · V6.4 — Scrubbing día a día en curva de Inicio ===== */
+.inicio-curve-hit {
+  fill: #000;
+  fill-opacity: 0;
+  pointer-events: all;
+  cursor: crosshair;
+}
+.inicio-scrub-dot {
+  pointer-events: none;
+  opacity: 0;
+}
+.inicio-scrub-halo {
+  opacity: 0;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.inicio-scrub-halo.is-on {
+  opacity: 0.6;
+  animation: ardevaHalo 900ms ease-out infinite;
+}
+
 /* Tooltip */
 #ardeva-chart-tooltip {
   position: fixed;
@@ -852,6 +874,7 @@ body.reduced-motion .cat-focus-panel .space-y-1\.5 > div, body.reduced-motion #a
 body.reduced-motion #ardeva-chart-tooltip,
 body.reduced-motion .summary-bar-pulse,
 body.reduced-motion .donut-pulse-arc,
+body.reduced-motion .inicio-scrub-halo,
 body.reduced-motion .chart-enter .chart-bar-rect,
 body.reduced-motion .chart-enter .chart-line-dot {
   animation-duration: 0.01ms !important;

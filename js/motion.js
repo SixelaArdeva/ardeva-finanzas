@@ -252,14 +252,16 @@
       }
     });
 
-    // Pace bar
+    // Pace bar — V6.4: data-pace-fill viene SIN '%' → normalizar o style.width='100' es inválido y la barra queda pegada en 0%
     scope.querySelectorAll('[data-pace-bar]').forEach(el => {
-      const targetW = el.dataset.paceFill || el.style.width;
+      const raw = String(el.dataset.paceFill || el.style.width || '0%').trim();
+      const targetW = raw.endsWith('%') ? raw : raw + '%';
       el.style.width = '0%';
       el.style.transition = `width ${1100 * scale}ms cubic-bezier(0.22,1,0.36,1)`;
       requestAnimationFrame(() => requestAnimationFrame(() => {
         el.style.width = targetW;
-        setTimeout(() => { el.style.transition = ''; }, 1100 * scale + 100);
+        // Garantía absoluta: tras el asentamiento el ancho final queda fijado aunque la transición se interrumpa
+        setTimeout(() => { el.style.transition = ''; el.style.width = targetW; }, 1100 * scale + 100);
       }));
     });
   }
@@ -604,24 +606,34 @@
 
       // ==================== METAS Y CONFIGURACIÓN (~1950ms) ====================
       else if (nextTab === 'metas') {
-        const teeth = Array.from({ length: 8 }, (_, k) => `<rect x="55" y="5" width="10" height="15" rx="2.5" transform="rotate(${k * 45} 60 60)"/>`).join('');
-        const subTeeth = Array.from({ length: 6 }, (_, k) => `<rect x="-4.5" y="-25" width="9" height="11" rx="2" transform="rotate(${k * 60})"/>`).join('');
+        // V6.4 · Engranajes engranados: trapezoides reales, dist. centros 49.7px > rTip1+rRoot2 (46.5) → cero colisión, dientes entrelazados
+        const buildGearPath = (cx, cy, teeth, rRoot, rTip) => {
+          const pitch = (Math.PI * 2) / teeth;
+          const P = (r, a) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+          let d = `M ${P(rRoot, 0.28 * pitch)}`;
+          for (let k = 0; k < teeth; k++) {
+            const a = k * pitch;
+            d += ` L ${P(rTip, a + 0.40 * pitch)}`;
+            d += ` A ${rTip} ${rTip} 0 0 1 ${P(rTip, a + 0.60 * pitch)}`;
+            d += ` L ${P(rRoot, a + 0.72 * pitch)}`;
+            d += ` A ${rRoot} ${rRoot} 0 0 1 ${P(rRoot, a + pitch + 0.28 * pitch)}`;
+          }
+          return d + ' Z';
+        };
+        const bigGear = buildGearPath(54, 58, 10, 25, 33);
+        const smallGear = buildGearPath(97, 83, 6, 13.5, 21.5);
         wrap.innerHTML = `
-          <svg viewBox="0 0 120 120" width="132" height="132" style="overflow:visible;filter:drop-shadow(0 0 14px rgba(16,185,129,0.30));">
+          <svg viewBox="0 0 156 136" width="156" height="136" style="overflow:visible;filter:drop-shadow(0 0 14px rgba(16,185,129,0.30));">
             <g class="mt-gearbox" opacity="0" style="transform-box:fill-box;transform-origin:center;">
-              <g class="mt-main" style="transform-box:fill-box;transform-origin:center;">
-                <g fill="none" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round">${teeth}</g>
-                <circle cx="60" cy="60" r="38" fill="none" stroke="${ink}" stroke-width="3.5"/>
-                <circle cx="60" cy="60" r="27" fill="none" stroke="${ink}" stroke-width="3" opacity="0.65"/>
-                <circle cx="60" cy="60" r="9" fill="${ink}"/>
+              <g class="mt-main" style="transform-box:view-box;transform-origin:54px 58px;">
+                <path d="${bigGear}" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+                <circle cx="54" cy="58" r="16" fill="none" stroke="${ink}" stroke-width="2.4" opacity="0.85"/>
+                <circle cx="54" cy="58" r="6" fill="${ink}"/>
               </g>
-              <g transform="translate(94,94)">
-                <g class="mt-sub" style="transform-box:fill-box;transform-origin:center;">
-                  <g fill="none" stroke="${ink}" stroke-width="3" stroke-linejoin="round">${subTeeth}</g>
-                  <circle r="15" fill="none" stroke="${ink}" stroke-width="3"/>
-                  <circle r="9" fill="none" stroke="${ink}" stroke-width="2.4" opacity="0.65"/>
-                  <circle r="4" fill="${ink}"/>
-                </g>
+              <g class="mt-sub" style="transform-box:view-box;transform-origin:97px 83px;transform:rotate(30deg);">
+                <path d="${smallGear}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+                <circle cx="97" cy="83" r="8" fill="none" stroke="${ink}" stroke-width="2.2" opacity="0.85"/>
+                <circle cx="97" cy="83" r="3.2" fill="${ink}"/>
               </g>
             </g>
           </svg>
@@ -632,14 +644,14 @@
         const gearSub = wrap.querySelector('.mt-sub');
         const mLabel = wrap.querySelector('.mt-label');
 
-        // Fase 1 (0-450): engranaje + label aparecen
+        // Fase 1 (0-450): engranajes + label aparecen
         anim(gearbox, [{ opacity: 0, transform: 'scale(0.82)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 450 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
         anim(mLabel, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 * scale, delay: 200 * scale });
 
-        // Fase 2 (450-1500): engranaje principal gira 180°, secundario -270° en sync
+        // Fase 2 (450-1500): engranaje grande 0→180°, pequeño 30°→-270° (ratio 10:6, dientes engranan)
         later(() => {
           anim(gearMain, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }], { duration: 1050 * scale, easing: 'cubic-bezier(0.35,0,0.25,1)' });
-          anim(gearSub, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-270deg)' }], { duration: 1050 * scale, easing: 'cubic-bezier(0.35,0,0.25,1)' });
+          anim(gearSub, [{ transform: 'rotate(30deg)' }, { transform: 'rotate(-270deg)' }], { duration: 1050 * scale, easing: 'cubic-bezier(0.35,0,0.25,1)' });
         }, 450);
 
         // Fase 3 (1600-1950): scale-out + fade revelando la pestaña
