@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 5,
-    fix: 13,
-    tag: 'v5 · fix 5.13',
-    shortTag: 'v5.13',
+    fix: 14,
+    tag: 'v5 · fix 5.14',
+    shortTag: 'v5.14',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v5 · fix 5.14', summary: 'Intros exactas por pestaña: tarjeta única que se agrieta en deudas, dona que vuela al gráfico vivo, barras que aplanan a línea SVG y engranaje en Metas y Configuración.' },
       { ver: 'v5 · fix 5.13', summary: 'Wordmark SVG ΛRDEVΛ monocromo de geometría exacta, icono prisma unificado en toda la app y splash cinematográfico coherente.' },
       { ver: 'v5 · fix 5.12', summary: 'Cierre v5: identidad oficial Prisma ARDEVA, odómetro rueda de auto, tanque sin cortes, intros y morphing final verificados.' },
       { ver: 'v5 · fix 5.11', summary: 'Gráficas elaboradas desde vacío (barras, área, dona WAAPI) y morphing coreografiado real Dona↔Barras↔Línea con tooltips.' },

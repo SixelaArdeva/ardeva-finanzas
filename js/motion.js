@@ -366,131 +366,327 @@
       card.appendChild(ov);
       setTimeout(() => { ov.remove(); if (done) done(); }, 320);
     },
-    // M3/F5-4: cortinillas de pestaña cinematográficas (~1000-1150ms)
+    // V6-2: cortinillas de pestaña cinematográficas — escenas SVG exactas por WAAPI
     transitionToTab(nextTab, onSwap) {
+      const scale = getTimeScale();
+      const reducedMode = reduced() || scale === 0;
+      // Modo sutil / reduced-motion: swap instantáneo sin cortinilla
+      if (reducedMode) { try { if (onSwap) onSwap(); } catch (e) {} return; }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const ink = isDark ? '#ECFEFF' : '#1E242B';
+
+      // Detección ligera de mes sobre presupuesto (solo para paleta de escena)
+      const budgetMonthOver = () => {
+        try {
+          const raw = localStorage.getItem('ardeva_finanzas_v2');
+          if (!raw) return false;
+          const d = JSON.parse(raw);
+          const now = new Date();
+          const key = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+          let expense = 0;
+          (d.transactions || []).forEach(tx => {
+            if (tx.type === 'expense' && String(tx.dateYMD || '').startsWith(key)) expense += Number(tx.amount) || 0;
+          });
+          const est = Number(d.settings && d.settings.estimatedIncome) || 0;
+          const sav = Number(d.settings && d.settings.savingsGoal) || 0;
+          let budget = Math.max(0, est - sav);
+          if (!(budget > 0)) budget = (d.categories || []).filter(c => c.type === 'expense').reduce((a, c) => a + (Number(c.budgetLimit) || 0), 0);
+          return budget > 0 && expense > budget;
+        } catch (e) { return false; }
+      };
+
+      const prev = document.getElementById('ardeva-tab-stage');
+      if (prev) prev.remove();
+
       const stage = document.createElement('div');
       stage.id = 'ardeva-tab-stage';
       stage.style.cssText = 'position:fixed;inset:0;z-index:9996;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 140ms ease;pointer-events:auto;';
       stage.setAttribute('aria-hidden', 'true');
+      stage.style.background = isDark ? 'rgba(13,16,20,0.94)' : 'rgba(242,240,234,0.94)';
+      stage.style.backdropFilter = 'blur(10px)';
+      stage.style.color = ink;
 
-      const scale = getTimeScale();
-      const reducedMode = reduced() || scale === 0;
-      // swap ≈ fin de la escena CSS para que la cortinilla completa se vea
-      const timings = {
-        inicio: { swap: reducedMode ? 0 : Math.round(500 * scale), total: reducedMode ? 150 : Math.round(750 * scale) },
-        cuentas: { swap: reducedMode ? 0 : Math.round(2000 * scale), total: reducedMode ? 150 : Math.round(2350 * scale) },
-        resumen: { swap: reducedMode ? 0 : Math.round(1700 * scale), total: reducedMode ? 150 : Math.round(2050 * scale) },
-        presupuesto: { swap: reducedMode ? 0 : Math.round(2100 * scale), total: reducedMode ? 150 : Math.round(2450 * scale) },
-        metas: { swap: reducedMode ? 0 : Math.round(1800 * scale), total: reducedMode ? 150 : Math.round(2150 * scale) },
+      let cleaned = false, swapDone = false;
+      const timers = [];
+      const later = (fn, ms) => {
+        const id = setTimeout(() => { if (!cleaned) fn(); }, Math.max(0, ms * scale));
+        timers.push(id); return id;
       };
-      const t = timings[nextTab] || timings.inicio;
+      const doSwap = () => { if (!swapDone) { swapDone = true; try { if (onSwap) onSwap(); } catch (e) {} } };
+      const anim = (el, frames, opts) => {
+        if (!el) return null;
+        return el.animate(frames, Object.assign({ fill: 'both' }, opts || {}));
+      };
+      const escHandler = e => { if (e.key === 'Escape') skip(); };
+      const finish = () => {
+        if (cleaned) return;
+        cleaned = true;
+        timers.forEach(clearTimeout);
+        document.removeEventListener('keydown', escHandler);
+        stage.classList.add('ardeva-stage-out');
+        setTimeout(() => stage.remove(), 200);
+      };
+      const skip = () => { doSwap(); finish(); };
+      stage.addEventListener('click', skip, { once: true });
+      document.addEventListener('keydown', escHandler, { once: true });
+      later(finish, 9000); // limpieza de seguridad absoluta
 
-      // Contenido de escena por pestaña
-      let sceneHtml = '';
-      if (nextTab === 'cuentas') {
-        sceneHtml = `
-          <div class="ardeva-scene ardeva-scene-cuentas" style="position:absolute;inset:0;">
-            <div class="scene-cuentas" style="display:flex;flex-direction:column;align-items:center;gap:28px;">
-              <div class="scene-cards" style="display:flex;gap:24px;position:relative;">
-                <div class="scene-card scene-card-ok" style="width:140px;height:88px;border-radius:16px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:2.4rem;box-shadow:0 12px 48px rgba(16,185,129,0.4);">💳</div>
-                <div class="scene-card scene-card-debt" style="width:140px;height:88px;border-radius:16px;background:linear-gradient(135deg,#f43f5e,#be123c);display:flex;align-items:center;justify-content:center;font-size:2.4rem;box-shadow:0 12px 48px rgba(244,63,94,0.4);position:relative;overflow:hidden;">
-                  📉
-                  <div class="scene-crack-line" style="position:absolute;top:0;left:50%;width:3px;height:100%;background:rgba(255,255,255,0.8);transform:translateX(-50%);transform-origin:top;"></div>
-                  <div class="scene-crack-line" style="position:absolute;top:40%;left:30%;width:60%;height:2px;background:rgba(255,255,255,0.6);transform:rotate(-15deg);"></div>
-                </div>
-              </div>
-              <div class="scene-wipe" style="width:100%;height:4px;background:linear-gradient(90deg,transparent,#10b981,transparent);"></div>
-            </div>
-          </div>`;
-      } else if (nextTab === 'resumen') {
-        sceneHtml = `
-          <div class="ardeva-scene" style="position:absolute;inset:0;">
-            <div class="scene-wheel-wrap" style="perspective:700px;">
-              <div class="scene-wheel" style="width:160px;height:160px;border-radius:50%;background:conic-gradient(#10b981 0 33%,#f59e0b 33% 55%,#3b82f6 55% 78%,#8b5cf6 78% 100%);box-shadow:0 16px 64px rgba(16,185,129,0.4);border:6px solid rgba(255,255,255,0.15);"></div>
-            </div>
-          </div>`;
-      } else if (nextTab === 'presupuesto') {
-        sceneHtml = `
-          <div class="ardeva-scene" style="position:absolute;inset:0;">
-            <div style="display:flex;flex-direction:column;align-items:center;gap:20px;">
-              <div class="scene-bars" style="display:flex;align-items:flex-end;gap:16px;height:140px;">
-                <div class="scene-bar" style="width:20px;height:90px;background:#10b981;border-radius:5px 5px 0 0;"></div>
-                <div class="scene-bar" style="width:20px;height:115px;background:#f59e0b;border-radius:5px 5px 0 0;"></div>
-                <div class="scene-bar" style="width:20px;height:70px;background:#3b82f6;border-radius:5px 5px 0 0;"></div>
-              </div>
-              <div class="scene-budget-line" style="width:140px;height:3px;background:#334155;border-radius:2px;"></div>
-              <div class="scene-budget-word" style="font-family:'Orbitron',sans-serif;font-size:1.8rem;font-weight:800;color:#10b981;letter-spacing:0.12em;text-shadow:0 0 20px rgba(16,185,129,0.3);">Presupuesto</div>
-            </div>
-          </div>`;
-      } else if (nextTab === 'metas') {
-        sceneHtml = `
-          <div class="ardeva-scene" style="position:absolute;inset:0;">
-            <div class="scene-target" style="position:relative;width:160px;height:160px;">
-              <div class="scene-ring" style="position:absolute;inset:0;border:10px solid #10b981;border-radius:50%;"></div>
-              <div class="scene-ring r2" style="position:absolute;inset:24px;border:8px solid #f43f5e;border-radius:50%;"></div>
-              <div class="scene-ring r3" style="position:absolute;inset:44px;border:6px solid #fff;border-radius:50%;"></div>
-              <div class="scene-ring r4" style="position:absolute;inset:60px;border:5px solid #f43f5e;border-radius:50%;"></div>
-              <div class="scene-ring r5" style="position:absolute;inset:72px;border-radius:50%;background:#f43f5e;"></div>
-              <div class="scene-dart" style="position:absolute;top:-30px;left:50%;width:5px;height:60px;background:#334155;transform-origin:top center;"></div>
-              <div class="scene-ripple" style="position:absolute;inset:60px;border-radius:50%;border:3px solid #10b981;"></div>
-              <div class="scene-ripple" style="position:absolute;inset:60px;border-radius:50%;border:2px solid #f43f5e;animation-delay:150ms;"></div>
-            </div>
-          </div>`;
-      } else {
-        // inicio: barrido suave con sweep-panel
-        sceneHtml = `
-          <div class="ardeva-scene ardeva-scene-inicio" style="position:absolute;inset:0;">
-            <div class="sweep-panel"></div>
-          </div>`;
-      }
-
-      stage.innerHTML = sceneHtml;
-      document.body.appendChild(stage);
-
-      // Fondo según tema
-      const isDark = document.documentElement.classList.contains('dark');
-      stage.style.background = isDark ? 'rgba(13,16,20,0.92)' : 'rgba(242,240,234,0.92)';
-      stage.style.backdropFilter = 'blur(8px)';
-
-      // Entrada
       requestAnimationFrame(() => requestAnimationFrame(() => {
         stage.classList.add('ardeva-stage-in');
         stage.style.opacity = '1';
       }));
 
-      // Skip instantáneo
-      let skipped = false;
-      const skip = () => {
-        if (skipped) return;
-        skipped = true;
-        if (onSwap) onSwap();
-        stage.classList.add('ardeva-stage-out');
-        setTimeout(() => stage.remove(), 200);
-      };
-      stage.addEventListener('click', skip, { once: true });
-      const escHandler = e => { if (e.key === 'Escape') skip(); };
-      document.addEventListener('keydown', escHandler, { once: true });
+      const wrap = document.createElement('div');
+      wrap.className = 'scene-wrap';
+      wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:14px;';
+      stage.appendChild(wrap);
+      document.body.appendChild(stage);
 
-      // Swap programado
-      let swapTimer = null;
-      let outTimer = null;
-      swapTimer = setTimeout(() => {
-        if (skipped) return;
-        if (onSwap) onSwap();
-        stage.classList.add('ardeva-stage-out');
-        outTimer = setTimeout(() => {
-          stage.remove();
-          document.removeEventListener('keydown', escHandler);
-        }, reducedMode ? 100 : 220);
-      }, t.swap);
+      // ==================== CUENTAS Y DEUDAS (~2400ms) ====================
+      if (nextTab === 'cuentas') {
+        const halfHtml = (side) => `
+          <g class="cc-half cc-${side}" clip-path="url(#ccClip${side === 'left' ? 'L' : 'R'})" opacity="0" style="transform-box:fill-box;transform-origin:center;">
+            <g class="cc-em">
+              <rect x="45" y="15" width="110" height="80" rx="10" fill="rgba(16,185,129,0.10)" stroke="url(#ccEmerald)" stroke-width="3"/>
+              <rect x="56" y="27" width="88" height="7" rx="3.5" fill="url(#ccEmerald)" opacity="0.85"/>
+              <rect x="56" y="41" width="18" height="13" rx="2.5" fill="none" stroke="url(#ccEmerald)" stroke-width="2.4"/>
+              <rect x="56" y="60" width="58" height="4" rx="2" fill="url(#ccEmerald)" opacity="0.55"/>
+              <rect x="56" y="69" width="42" height="4" rx="2" fill="url(#ccEmerald)" opacity="0.4"/>
+            </g>
+            <g class="cc-cr" opacity="0">
+              <rect x="45" y="15" width="110" height="80" rx="10" fill="rgba(244,63,94,0.10)" stroke="url(#ccCrimson)" stroke-width="3"/>
+              <rect x="56" y="27" width="88" height="7" rx="3.5" fill="url(#ccCrimson)" opacity="0.85"/>
+              <rect x="56" y="41" width="18" height="13" rx="2.5" fill="none" stroke="url(#ccCrimson)" stroke-width="2.4"/>
+              <rect x="56" y="60" width="58" height="4" rx="2" fill="url(#ccCrimson)" opacity="0.55"/>
+              <rect x="56" y="69" width="42" height="4" rx="2" fill="url(#ccCrimson)" opacity="0.4"/>
+            </g>
+          </g>`;
+        wrap.innerHTML = `
+          <svg viewBox="0 0 200 140" width="250" height="175" style="overflow:visible">
+            <defs>
+              <clipPath id="ccClipL"><path d="M0 0 L100 15 L93 38 L105 60 L95 82 L102 95 L0 140 Z"/></clipPath>
+              <clipPath id="ccClipR"><path d="M200 0 L200 140 L102 95 L95 82 L105 60 L93 38 L100 15 Z"/></clipPath>
+              <linearGradient id="ccEmerald" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34D399"/><stop offset="1" stop-color="#059669"/></linearGradient>
+              <linearGradient id="ccCrimson" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FB7185"/><stop offset="1" stop-color="#BE123C"/></linearGradient>
+            </defs>
+            ${halfHtml('left')}
+            ${halfHtml('right')}
+            <polyline class="cc-crack" points="100,15 93,38 105,60 95,82 102,95" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+          </svg>
+          <div class="cc-label" style="font-family:'Orbitron','Inter',sans-serif;font-size:13px;font-weight:700;letter-spacing:0.3em;color:${ink};">CUENTAS</div>`;
 
-      // Limpieza de seguridad
-      setTimeout(() => {
-        if (stage.parentNode) {
-          stage.remove();
-          document.removeEventListener('keydown', escHandler);
-        }
-      }, t.total + 400);
+        const halves = stage.querySelectorAll('.cc-half');
+        const crack = stage.querySelector('.cc-crack');
+        const label = stage.querySelector('.cc-label');
+
+        // Fase 1 (0-750): tarjeta esmeralda intacta aparece
+        halves.forEach(h => anim(h, [
+          { opacity: 0, transform: 'translateY(16px)' },
+          { opacity: 1, transform: 'translateY(0)' }
+        ], { duration: 700 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' }));
+        anim(label, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 * scale, delay: 250 * scale });
+
+        // Fase 2 (750-1550): verde→carmesí + crack rayo + mitades se separan
+        later(() => {
+          stage.querySelectorAll('.cc-em').forEach(g => anim(g, [{ opacity: 1 }, { opacity: 0.22 }], { duration: 500 * scale, easing: 'ease-in-out' }));
+          stage.querySelectorAll('.cc-cr').forEach(g => anim(g, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 * scale, easing: 'ease-in-out' }));
+          const len = crack.getTotalLength ? crack.getTotalLength() : 300;
+          crack.style.strokeDasharray = len;
+          crack.style.strokeDashoffset = len;
+          crack.style.opacity = '1';
+          anim(crack, [{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 550 * scale, easing: 'cubic-bezier(0.5,0,0.3,1)' });
+          later(() => { crack.style.strokeDasharray = ''; crack.style.strokeDashoffset = ''; }, 620);
+        }, 750);
+
+        later(() => {
+          anim(stage.querySelector('.cc-left'), [{ transform: 'translate(0px,0px) rotate(0deg)' }, { transform: 'translate(-14px,6px) rotate(-9deg)' }], { duration: 420 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+          anim(stage.querySelector('.cc-right'), [{ transform: 'translate(0px,0px) rotate(0deg)' }, { transform: 'translate(14px,10px) rotate(9deg)' }], { duration: 420 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+          anim(crack, [{ opacity: 1 }, { opacity: 0.5 }], { duration: 300 * scale });
+          label.textContent = 'CUENTAS Y DEUDAS';
+          anim(label, [{ opacity: 0.5 }, { opacity: 1 }], { duration: 350 * scale });
+        }, 1330);
+
+        // Fase 3 (1800-2400): hold 250ms → barrido descendente revelando la pestaña
+        later(() => {
+          doSwap();
+          anim(wrap, [
+            { transform: 'translateY(0px)', opacity: 1 },
+            { transform: 'translateY(36px)', opacity: 0 }
+          ], { duration: 620 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+          later(finish, 700);
+        }, 1800);
+      }
+
+      // ==================== RESUMEN (~2200ms) ====================
+      else if (nextTab === 'resumen') {
+        const segs = [[0.34, '#10B981'], [0.24, '#F59E0B'], [0.18, '#3B82F6'], [0.14, '#8B5CF6'], [0.10, '#F43F5E']];
+        const C = 2 * Math.PI * 56;
+        let acc = 0;
+        const segSvg = segs.map(([f, c]) => {
+          const el = `<circle cx="70" cy="70" r="56" fill="none" stroke="${c}" stroke-width="15" stroke-dasharray="0 ${C.toFixed(2)}" stroke-dashoffset="${(-acc * C).toFixed(2)}" transform="rotate(-90 70 70)" class="rs-seg"/>`;
+          acc += f; return el;
+        }).join('');
+        wrap.innerHTML = `
+          <div id="rs-donut" style="width:140px;height:140px;">
+            <svg viewBox="0 0 140 140" width="140" height="140" style="overflow:visible">
+              <circle cx="70" cy="70" r="56" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="15"/>
+              ${segSvg}
+            </svg>
+          </div>
+          <div id="rs-label" style="font-family:'Orbitron','Inter',sans-serif;font-size:15px;font-weight:700;letter-spacing:0.34em;color:${ink};">RESUMEN</div>`;
+
+        const donutEl = wrap.querySelector('#rs-donut');
+        const label = wrap.querySelector('#rs-label');
+        const segsEls = wrap.querySelectorAll('.rs-seg');
+
+        // Fase 1 (0-900): dona dibuja segmentos + label RESUMEN
+        segsEls.forEach((s, i) => {
+          const f = segs[i][0];
+          anim(s, [
+            { strokeDasharray: `0 ${C.toFixed(2)}` },
+            { strokeDasharray: `${(f * C).toFixed(2)} ${(C - f * C).toFixed(2)}` }
+          ], { duration: 520 * scale, delay: (150 + i * 80) * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+        });
+        anim(label, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 500 * scale, delay: 400 * scale });
+
+        // Fase 2 (900-1650): swap real → la dona intro vuela al gráfico vivo
+        later(() => {
+          doSwap();
+          anim(label, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 * scale, easing: 'ease-in' });
+          const target = document.getElementById('summary-donut-svg') || document.getElementById('summary-chart-stage');
+          if (target && donutEl) {
+            const ir = donutEl.getBoundingClientRect();
+            const tr = target.getBoundingClientRect();
+            const dx = (tr.left + tr.width / 2) - (ir.left + ir.width / 2);
+            const dy = (tr.top + tr.height / 2) - (ir.top + ir.height / 2);
+            const s = Math.max(0.3, Math.min(tr.width / ir.width, tr.height / ir.height) * 0.98);
+            anim(donutEl, [
+              { transform: 'translate(0px,0px) scale(1)', opacity: 1 },
+              { transform: `translate(${dx}px,${dy}px) scale(${s})`, opacity: 1 }
+            ], { duration: 750 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+            later(() => anim(donutEl, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 * scale, easing: 'ease-in' }), 800);
+          }
+          later(finish, 1300);
+        }, 900);
+      }
+
+      // ==================== PRESUPUESTO (~2400ms) ====================
+      else if (nextTab === 'presupuesto') {
+        const over = budgetMonthOver();
+        const bars = over ? ['#FB7185', '#F43F5E', '#FDA4AF'] : ['#10B981', '#F59E0B', '#3B82F6'];
+        wrap.innerHTML = `
+          <svg viewBox="0 0 320 140" width="300" height="131" style="overflow:visible">
+            <rect class="pb-bar" x="122" y="38" width="16" height="56" rx="6" fill="${bars[0]}"/>
+            <rect class="pb-bar" x="152" y="22" width="16" height="72" rx="6" fill="${bars[1]}"/>
+            <rect class="pb-bar" x="182" y="50" width="16" height="44" rx="6" fill="${bars[2]}"/>
+            <rect class="pb-line" x="60" y="92.5" width="200" height="3" rx="1.5" fill="${ink}" opacity="0"/>
+            <g class="pb-word" opacity="0">
+              <text x="160" y="88" text-anchor="middle" font-family="'Orbitron','Inter',sans-serif" font-size="30" font-weight="800" letter-spacing="7" fill="${ink}">PRESUPUESTO</text>
+            </g>
+          </svg>`;
+
+        const barEls = stage.querySelectorAll('.pb-bar');
+        const lineEl = stage.querySelector('.pb-line');
+        const wordG = stage.querySelector('.pb-word');
+        barEls.forEach(b => { b.style.transformBox = 'fill-box'; b.style.transformOrigin = '50% 100%'; });
+        lineEl.style.transformBox = 'fill-box';
+        lineEl.style.transformOrigin = '50% 50%';
+
+        // Fase 1 (0-800): 3 barras oscilan ancladas a la misma baseline y=94
+        barEls.forEach((b, i) => anim(b, [
+          { transform: 'translateY(0px)' }, { transform: 'translateY(-9px)' },
+          { transform: 'translateY(0px)' }, { transform: 'translateY(-5px)' },
+          { transform: 'translateY(0px)' }
+        ], { duration: 800 * scale, easing: 'ease-in-out', delay: i * 80 * scale }));
+
+        // Fase 2 (800-1350): barras colapsan a height 0 + línea central crece
+        later(() => {
+          barEls.forEach((b, i) => anim(b, [
+            { transform: 'translateY(0px) scaleY(1)' },
+            { transform: 'translateY(0px) scaleY(0)' }
+          ], { duration: 480 * scale, delay: i * 60 * scale, easing: 'cubic-bezier(0.5,0,0.75,0.4)' }));
+          anim(lineEl, [{ opacity: 0, transform: 'scaleX(0)' }, { opacity: 0.85, transform: 'scaleX(1)' }], { duration: 520 * scale, delay: 120 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+        }, 800);
+
+        // Fase 3 (1350-2000): PRESUPUESTO emerge de la línea (clip reveal inferior→superior) + línea se disuelve
+        later(() => {
+          wordG.style.clipPath = 'inset(100% 0% 0% 0)';
+          wordG.style.transition = `clip-path ${680 * scale}ms cubic-bezier(0.22,1,0.36,1), opacity ${500 * scale}ms ease ${150 * scale}ms`;
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            wordG.style.clipPath = 'inset(0% 0% 0% 0)';
+            wordG.style.opacity = '1';
+          }));
+          later(() => { wordG.style.clipPath = ''; wordG.style.transition = ''; }, 900);
+          anim(lineEl, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 400 * scale, delay: 250 * scale, easing: 'ease-in' });
+        }, 1350);
+
+        // Fase 4 (2000-2400): fade revelando Presupuesto
+        later(() => {
+          doSwap();
+          anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 380 * scale, easing: 'ease-in' });
+          later(finish, 450);
+        }, 2020);
+      }
+
+      // ==================== METAS Y CONFIGURACIÓN (~1950ms) ====================
+      else if (nextTab === 'metas') {
+        const teeth = Array.from({ length: 8 }, (_, k) => `<rect x="55" y="5" width="10" height="15" rx="2.5" transform="rotate(${k * 45} 60 60)"/>`).join('');
+        const subTeeth = Array.from({ length: 6 }, (_, k) => `<rect x="-4.5" y="-25" width="9" height="11" rx="2" transform="rotate(${k * 60})"/>`).join('');
+        wrap.innerHTML = `
+          <svg viewBox="0 0 120 120" width="132" height="132" style="overflow:visible;filter:drop-shadow(0 0 14px rgba(16,185,129,0.30));">
+            <g class="mt-gearbox" opacity="0" style="transform-box:fill-box;transform-origin:center;">
+              <g class="mt-main" style="transform-box:fill-box;transform-origin:center;">
+                <g fill="none" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round">${teeth}</g>
+                <circle cx="60" cy="60" r="38" fill="none" stroke="${ink}" stroke-width="3.5"/>
+                <circle cx="60" cy="60" r="27" fill="none" stroke="${ink}" stroke-width="3" opacity="0.65"/>
+                <circle cx="60" cy="60" r="9" fill="${ink}"/>
+              </g>
+              <g transform="translate(94,94)">
+                <g class="mt-sub" style="transform-box:fill-box;transform-origin:center;">
+                  <g fill="none" stroke="${ink}" stroke-width="3" stroke-linejoin="round">${subTeeth}</g>
+                  <circle r="15" fill="none" stroke="${ink}" stroke-width="3"/>
+                  <circle r="9" fill="none" stroke="${ink}" stroke-width="2.4" opacity="0.65"/>
+                  <circle r="4" fill="${ink}"/>
+                </g>
+              </g>
+            </g>
+          </svg>
+          <div class="mt-label" style="font-family:'Orbitron','Inter',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.26em;color:${ink};opacity:0.9;">METAS Y CONFIGURACIÓN</div>`;
+
+        const gearbox = wrap.querySelector('.mt-gearbox');
+        const gearMain = wrap.querySelector('.mt-main');
+        const gearSub = wrap.querySelector('.mt-sub');
+        const mLabel = wrap.querySelector('.mt-label');
+
+        // Fase 1 (0-450): engranaje + label aparecen
+        anim(gearbox, [{ opacity: 0, transform: 'scale(0.82)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 450 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+        anim(mLabel, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 * scale, delay: 200 * scale });
+
+        // Fase 2 (450-1500): engranaje principal gira 180°, secundario -270° en sync
+        later(() => {
+          anim(gearMain, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }], { duration: 1050 * scale, easing: 'cubic-bezier(0.35,0,0.25,1)' });
+          anim(gearSub, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-270deg)' }], { duration: 1050 * scale, easing: 'cubic-bezier(0.35,0,0.25,1)' });
+        }, 450);
+
+        // Fase 3 (1600-1950): scale-out + fade revelando la pestaña
+        later(() => {
+          anim(mLabel, [{ opacity: 0.9 }, { opacity: 0 }], { duration: 300 * scale });
+          anim(gearbox, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.88)' }], { duration: 400 * scale, easing: 'ease-in' });
+          doSwap();
+          later(finish, 450);
+        }, 1600);
+      }
+
+      // ==================== INICIO (~700ms) ====================
+      else {
+        const veil = document.createElement('div');
+        veil.style.cssText = `position:absolute;inset:0;background:linear-gradient(to bottom, ${isDark ? 'rgba(16,185,129,0.10)' : 'rgba(16,185,129,0.07)'}, transparent);transform:translateY(-100%);pointer-events:none;`;
+        stage.appendChild(veil);
+        anim(veil, [{ transform: 'translateY(-100%)' }, { transform: 'translateY(0%)' }], { duration: 600 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+        later(() => anim(veil, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 * scale }), 600);
+        later(() => { doSwap(); later(finish, 260); }, 560);
+      }
     },
     // M2: banner de mes
     showMonthBanner(label) {

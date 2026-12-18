@@ -153,7 +153,7 @@
             </button>
 
             <!-- Botón Ajustes / Marca -->
-            <button type="button" data-tab="metas" class="p-2.5 rounded-xl bg-paper-50 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700/80 text-paper-700 dark:text-slate-200 hover:bg-paper-200 dark:hover:bg-obsidian-700 transition" title="Metas y Personalización" aria-label="Metas y Personalización">
+            <button type="button" data-tab="metas" class="p-2.5 rounded-xl bg-paper-50 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700/80 text-paper-700 dark:text-slate-200 hover:bg-paper-200 dark:hover:bg-obsidian-700 transition" title="Metas y Configuración" aria-label="Metas y Configuración">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -370,9 +370,9 @@
         },
         {
           id: 'metas',
-          label: 'Metas y Marca',
-          shortLabel: 'Más',
-          svg: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
+          label: 'Metas y Configuración',
+          shortLabel: 'Config.',
+          svg: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>',
         },
       ];
 
@@ -1793,7 +1793,7 @@
         return `
           <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
             <div class="relative w-48 h-48 sm:w-56 sm:h-56 shrink-0 flex items-center justify-center">
-              <svg viewBox="0 0 ${size} ${size}" class="w-full h-full ${focusId ? 'has-donut-focus' : ''}" data-chart-svg="donut" data-total-value="${esc(formatCLP(total))}" data-total-pct="100%" role="img" aria-label="Distribución por categoría">
+              <svg id="summary-donut-svg" viewBox="0 0 ${size} ${size}" class="w-full h-full ${focusId ? 'has-donut-focus' : ''}" data-chart-svg="donut" data-total-value="${esc(formatCLP(total))}" data-total-pct="100%" role="img" aria-label="Distribución por categoría">
                 <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.08" stroke-width="22" class="donut-base-track" />
                 ${slices}
               </svg>
