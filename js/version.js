@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 5,
-    fix: 1,
-    tag: 'v5 · fix 5.1',
-    shortTag: 'v5.1',
+    fix: 2,
+    tag: 'v5 · fix 5.2',
+    shortTag: 'v5.2',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v5 · fix 5.2', summary: 'Dona siempre visible, gap visual entre segmentos, tamaño más grande y animaciones robustas en Resumen.' },
       { ver: 'v5 · fix 5.1', summary: 'Rediseño crítico anti-congelamiento: eliminación total de MutationObservers globales, selectores determinísticos y blindaje de modales.' },
       { ver: 'v5.0', summary: 'Mega Update de Animaciones: splash ARDEVA, odómetro numérico, gráficas y morphing en Resumen, tanque con oleaje y alerta roja en Presupuesto, cortinillas por pestaña y limpieza de código.' },
       { ver: 'v4 · fix 4.5', summary: 'Fix scroll en revisión de cartola (66+ mov.), filtro Por clasificar y sistema de versiones.' },

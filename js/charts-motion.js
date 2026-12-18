@@ -45,7 +45,12 @@
   function initDonut(svg) {
     const slices = Array.from(svg.querySelectorAll('.donut-seg'));
     if (!slices.length) return;
+    // Reset si cambió el SVG (re-render)
+    if (svg.dataset.lastDonutSig !== undefined && svg.dataset.lastDonutSig !== '') {
+      donutSig = '';
+    }
     const sig = slices.map(s => s.dataset.donutSlice + ':' + s.getAttribute('stroke-dasharray')).join('|');
+    svg.dataset.lastDonutSig = sig;
     if (sig === donutSig) return;
     donutSig = sig;
     if (reduced()) { slices.forEach(s => s.classList.add('leg-in')); return; }

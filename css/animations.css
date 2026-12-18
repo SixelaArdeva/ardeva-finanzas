@@ -542,10 +542,13 @@ body.reduced-motion .ardeva-scene-cuentas .scene-wipe {
 
 /* ===== ARDEVA · M4 — Dona secuencial, foco, tooltips y morphing ===== */
 
-/* Dona: dibujo secuencial por stroke-dashoffset */
+/* Dona: gap visual entre segmentos + glow en hover */
 .donut-seg {
   transition: stroke-dashoffset 620ms cubic-bezier(0.22, 1, 0.36, 1),
               stroke-width 220ms ease, opacity 220ms ease, filter 220ms ease;
+}
+.donut-seg:hover {
+  filter: brightness(1.15) saturate(1.1);
 }
 .donut-seg.is-dim { opacity: 0.22; filter: saturate(0.25); }
 .donut-seg.is-active { stroke-width: 30; }
