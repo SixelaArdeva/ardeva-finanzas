@@ -11,7 +11,7 @@
   <!-- Fuente Inter para legibilidad y números tabulares limpios -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;700;800&display=swap" rel="stylesheet" />
   <!-- PWA: manifiesto, ícono y estilos base propios -->
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
@@ -63,14 +63,14 @@
       <!-- Logotipo de Marca Propia -->
       <div class="flex items-center gap-3 px-2 mb-8">
         <div id="sidebar-brand-mark" class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <!-- Monograma minimalista geométrico -->
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Emblema Λ futurista -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3L3 20h18L12 3z" />
             <path d="M8.5 14h7" />
           </svg>
         </div>
         <div class="min-w-0">
-          <div id="sidebar-brand-name" class="text-base font-extrabold tracking-tight truncate">ARDEVA</div>
+          <div id="sidebar-brand-name" class="text-base font-extrabold tracking-tight truncate font-['Orbitron',sans-serif]">ARDEVA</div>
           <div id="sidebar-brand-sub" class="text-xs text-paper-500 dark:text-slate-400 truncate">Personal · Sin anuncios</div>
         </div>
       </div>
@@ -110,7 +110,7 @@
           <!-- Marca en móvil / Título de sección en escritorio -->
           <div class="flex items-center gap-2.5 min-w-0">
             <div id="mobile-brand-mark" class="lg:hidden w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3L3 20h18L12 3z" />
                 <path d="M8.5 14h7" />
               </svg>
@@ -690,7 +690,8 @@
         const html = document.documentElement;
         const isDark = db.settings.theme === 'dark';
         html.classList.toggle('dark', isDark);
-        document.body.classList.toggle('reduced-motion', db.settings.motionLevel === 'subtle');
+        const ml = db.settings.motionLevel || 'cinematic';
+        document.body.classList.toggle('reduced-motion', ml === 'subtle');
         document.getElementById('meta-theme-color')?.setAttribute('content', isDark ? '#0D1014' : '#F2F0EA');
 
         const accent = getAccent();
@@ -3255,11 +3256,11 @@
 
             <div class="pt-2 border-t border-paper-200 dark:border-slate-800 space-y-2.5">
               <div class="text-xs font-semibold text-paper-500 dark:text-slate-400">✨ Animaciones</div>
-              <div class="grid grid-cols-2 gap-2">
-                ${[['full', 'Completas', 'Splash, odómetros, cortinillas y oleaje'], ['subtle', 'Sutiles', 'Solo transiciones cortas y elegantes']].map(([lv, label, desc]) => `
-                  <button type="button" data-motion-level="${lv}" class="text-left px-3 py-2.5 rounded-2xl border transition ${ (db.settings.motionLevel || 'full') === lv ? 'border-paper-900 dark:border-white bg-paper-200/70 dark:bg-obsidian-800' : 'border-paper-300/70 dark:border-slate-800 hover:bg-paper-200/40 dark:hover:bg-obsidian-800/60'}">
-                    <div class="text-xs font-bold text-paper-900 dark:text-white">${label}</div>
-                    <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-0.5">${desc}</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[['cinematic', '🎬 Cinemático', '1.8s–4.5s showcase completo'], ['agile', '✨ Ágil', '0.8s–1.2s brisk'], ['subtle', '⚡ Sutil', '150ms minimal']].map(([lv, label, desc]) => `
+                  <button type="button" data-motion-level="${lv}" class="text-left px-2.5 py-2 rounded-2xl border transition ${ (db.settings.motionLevel || 'cinematic') === lv ? 'border-paper-900 dark:border-white bg-paper-200/70 dark:bg-obsidian-800' : 'border-paper-300/70 dark:border-slate-800 hover:bg-paper-200/40 dark:hover:bg-obsidian-800/60'}">
+                    <div class="text-[11px] font-bold text-paper-900 dark:text-white leading-tight">${label}</div>
+                    <div class="text-[9px] text-paper-500 dark:text-slate-400 mt-0.5 leading-tight">${desc}</div>
                   </button>
                 `).join('')}
               </div>
@@ -6119,9 +6120,11 @@
         }
         if (ds.summaryUnfocus) { ui.focusedSummaryCatId = null; renderApp(); return; }
         if (ds.motionLevel) {
-          db.settings.motionLevel = ds.motionLevel === 'subtle' ? 'subtle' : 'full';
+          const lv = ds.motionLevel;
+          db.settings.motionLevel = ['cinematic', 'agile', 'subtle'].includes(lv) ? lv : 'cinematic';
           document.body.classList.toggle('reduced-motion', db.settings.motionLevel === 'subtle');
           saveDB();
+          if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.getTimeScale();
           renderApp();
           return;
         }

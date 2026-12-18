@@ -8,38 +8,72 @@
   const reduced = () => document.body.classList.contains('reduced-motion')
     || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+  // Time scale según motionLevel: cinematic=1.0, agile=0.48, subtle=0
+  function getTimeScale() {
+    try {
+      const raw = localStorage.getItem('ardeva_finanzas_v2');
+      const lv = raw ? (JSON.parse(raw)?.settings?.motionLevel || 'cinematic') : 'cinematic';
+      if (lv === 'subtle') return 0;
+      if (lv === 'agile') return 0.48;
+      return 1.0;
+    } catch (e) { return 1.0; }
+  }
+
   // ------------------------------------------------------------------
   // 1. SPLASH DE APERTURA
   // ------------------------------------------------------------------
   function startSplash() {
-    if (reduced()) return;
+    const scale = getTimeScale();
+    if (scale === 0 || reduced()) return;
+    const isAgile = scale < 1;
     const splash = document.createElement('div');
     splash.id = 'ardeva-splash';
     splash.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background-color:#F2F0EA;transition:opacity 320ms ease;';
     if (document.documentElement.classList.contains('dark')) splash.style.backgroundColor = '#0D1014';
+    // Wordmark ΛRDEVΛ + FINΛNZΛS
     splash.innerHTML = `
-      <div id="splash-logo" style="font-size:3.5rem;font-weight:900;letter-spacing:0.04em;color:#10b981;transform:scale(1.8);">ARDEVA</div>
-      <div id="splash-sub" style="margin-top:14px;font-size:1.4rem;font-weight:700;letter-spacing:0.16em;color:#334155;opacity:1;transition:opacity 320ms ease,letter-spacing 320ms ease;">FINANZAS</div>
+      <div id="splash-logo" style="font-family:'Orbitron',sans-serif;font-size:${isAgile ? '2.8rem' : '3.2rem'};font-weight:800;letter-spacing:0.12em;color:#10b981;text-shadow:0 0 30px rgba(16,185,129,0.4);opacity:0;transform:scale(0.9);transition:opacity ${isAgile ? '400' : '600'}ms ease,transform ${isAgile ? '500' : '800'}ms cubic-bezier(0.22,1,0.36,1);">ΛRDEVΛ</div>
+      <div id="splash-sub" style="margin-top:${isAgile ? '10' : '14'}px;font-family:'Orbitron',sans-serif;font-size:${isAgile ? '1rem' : '1.2rem'};font-weight:700;letter-spacing:0.34em;color:#334155;opacity:0;transition:opacity ${isAgile ? '300' : '400'}ms ease,letter-spacing ${isAgile ? '400' : '800'}ms ease;">FINΛNZΛS</div>
     `;
     document.body.appendChild(splash);
     const mainTitle = document.getElementById('sidebar-brand-mark') || document.getElementById('mobile-brand-mark');
     if (!mainTitle) { splash.remove(); return; }
 
-    // Fase 1: hold 650ms → fade texto 320ms → vuelo 650ms
+    // Fase 1: reveal wordmark (0-950ms cinematic / 0-450ms agile)
+    const t1 = isAgile ? 150 : 350;
+    setTimeout(() => {
+      const logo = splash.querySelector('#splash-logo');
+      const sub = splash.querySelector('#splash-sub');
+      if (logo) { logo.style.opacity = '1'; logo.style.transform = 'scale(1)'; }
+      setTimeout(() => {
+        if (sub) sub.style.opacity = '1';
+      }, t1);
+    }, isAgile ? 50 : 100);
+
+    // Fase 2: FINΛNZΛS expande y disuelve (950-1750ms cinematic)
+    const t2 = isAgile ? 450 : 950;
     setTimeout(() => {
       const sub = splash.querySelector('#splash-sub');
-      if (sub) { sub.style.opacity = '0'; sub.style.letterSpacing = '0.4em'; }
-      setTimeout(() => {
-        const splashR = splash.getBoundingClientRect();
-        const brandR = mainTitle.getBoundingClientRect();
-        const dx = brandR.left - splashR.left, dy = brandR.top - splashR.top;
-        splash.style.transition = 'transform 650ms cubic-bezier(0.22,1,0.36,1), opacity 320ms ease';
-        splash.style.transform = `translate(${dx}px, ${dy}px) scale(0.6)`;
-        splash.style.opacity = '0';
-        setTimeout(() => splash.remove(), 700);
-      }, 320);
-    }, 650);
+      if (sub) {
+        sub.style.letterSpacing = isAgile ? '0.5em' : '0.6em';
+        sub.style.opacity = '0';
+      }
+    }, t2);
 
+    // Fase 3: vuelo al brand mark (1750-2750ms cinematic)
+    const t3 = isAgile ? 700 : 1750;
+    setTimeout(() => {
+      const splashR = splash.getBoundingClientRect();
+      const brandR = mainTitle.getBoundingClientRect();
+      const dx = brandR.left - splashR.left, dy = brandR.top - splashR.top;
+      const dur = isAgile ? 500 : 1000;
+      splash.style.transition = `transform ${dur}ms cubic-bezier(0.22,1,0.36,1), opacity ${isAgile ? 200 : 320}ms ease`;
+      splash.style.transform = `translate(${dx}px, ${dy}px) scale(0.6)`;
+      splash.style.opacity = '0';
+      setTimeout(() => splash.remove(), dur + 100);
+    }, t3);
+
+    // Skip instantáneo
     splash.addEventListener('click', () => splash.remove(), { once: true });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') splash.remove(); }, { once: true });
   }
@@ -52,7 +86,7 @@
       const btn = e.target.closest('[data-action="toggle-theme"]');
       if (!btn) return;
       document.documentElement.classList.add('theme-transitioning');
-      setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 380);
+      setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 560);
     }, true);
   }
 
@@ -60,6 +94,7 @@
   // API: window.ARDEVA_MOTION
   // ------------------------------------------------------------------
   window.ARDEVA_MOTION = {
+    getTimeScale,
     enhanceRoot(root) {
       // Placeholder: si en el futuro se necesita enhance desde motion
     },

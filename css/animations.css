@@ -7,11 +7,11 @@ html.theme-transitioning body *,
 html.theme-transitioning body *::before,
 html.theme-transitioning body *::after {
   transition:
-    background-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    fill 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    stroke 340ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    background-color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 520ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 /* --- Micro-interacción táctil en botones y acciones --- */
@@ -875,3 +875,44 @@ body.reduced-motion .wave-front, body.reduced-motion .wave-back, body.reduced-mo
 body.reduced-motion .budget-limit-sphere .budget-sphere-svg, body.reduced-motion .budget-cracks,
 body.reduced-motion .budget-exploded-sphere .budget-sphere-svg, body.reduced-motion .budget-over-pulse,
 body.reduced-motion .ardeva-heartbeat-text { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+
+/* ===== ARDEVA · C1 — Splash cinematográfico y marca futurista ===== */
+#ardeva-splash {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+#splash-logo {
+  font-family: 'Orbitron', 'Inter', sans-serif;
+}
+#splash-sub {
+  font-family: 'Orbitron', 'Inter', sans-serif;
+}
+
+/* Glow sutil en dark mode para wordmark */
+.dark #splash-logo {
+  text-shadow: 0 0 40px rgba(16, 185, 129, 0.6), 0 0 80px rgba(16, 185, 129, 0.3);
+}
+.dark .font-['Orbitron',sans-serif] {
+  text-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+}
+
+/* Micro-interacción pulida para botones */
+button:not(:disabled) {
+  will-change: transform;
+}
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Transición suave en modales */
+#modal-root {
+  transition: opacity 220ms ease;
+}
+#modal-card {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+/* Toast elegante */
+#ardeva-toast {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
