@@ -748,20 +748,20 @@ body.reduced-motion .imp-kpi-pop { animation-duration: 0.01ms !important; }
 
 /* ===== ARDEVA · F5-3 — Visor fluido Satisfactory + latido exacto ===== */
 
-/* Ondas periódicas seamless — períodos lentos y calmados (Satisfactory) */
+/* Ondas periódicas seamless — viewBox 200x200, waves 400px (2 ciclos de 200px) */
 .wave-front {
-  animation: ardevaWaveFront 7.5s linear infinite;
+  animation: ardevaWaveSeamless 7.5s linear infinite;
 }
 .wave-back {
-  animation: ardevaWaveBack 10.5s linear infinite reverse;
+  animation: ardevaWaveSeamlessBack 10.5s linear infinite reverse;
 }
-@keyframes ardevaWaveFront {
+@keyframes ardevaWaveSeamless {
   from { transform: translateX(0); }
-  to { transform: translateX(-180px); }
+  to { transform: translateX(-200px); }
 }
-@keyframes ardevaWaveBack {
-  from { transform: translateX(-90px); }
-  to { transform: translateX(90px); }
+@keyframes ardevaWaveSeamlessBack {
+  from { transform: translateX(0); }
+  to { transform: translateX(-200px); }
 }
 
 /* Llenado del líquido (1400ms suave cinematográfico) */

@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 5,
-    fix: 8,
-    tag: 'v5 · fix 5.8',
-    shortTag: 'v5.8',
+    fix: 9,
+    tag: 'v5 · fix 5.9',
+    shortTag: 'v5.9',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v5 · fix 5.9', summary: 'Fix corte lateral tanque presupuesto (ondas 400px seamless), icono prisma esmeralda-coral y wordmark SVG ΛRDEVΛ.' },
       { ver: 'v5 · fix 5.8', summary: 'Presupuesto Satisfactory con ondas calmadas, paleta roja integral en modo reventado, cortinilla cinematográfica y limpieza final.' },
       { ver: 'v5 · fix 5.7', summary: 'Resumen obra maestra: dona secuencial sincronizada, foco segregado, morphing real entre gráficas y tooltips ricos.' },
       { ver: 'v5 · fix 5.6', summary: 'Inicio con cascada cinematográfica completa, cortinillas pausadas en Cuentas/Metas y banner de bienvenida de mes automático.' },

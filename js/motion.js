@@ -22,6 +22,48 @@
   // ------------------------------------------------------------------
   // 1. SPLASH DE APERTURA
   // ------------------------------------------------------------------
+  function getPrismIconSVG(size = 64) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="prismBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#11151B"/><stop offset="100%" stop-color="#1B212A"/>
+        </linearGradient>
+        <linearGradient id="emeraldEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#22D3EE"/>
+        </linearGradient>
+        <linearGradient id="coralEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#F43F5E"/><stop offset="100%" stop-color="#FB7185"/>
+        </linearGradient>
+        <linearGradient id="facet" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.12)"/><stop offset="100%" stop-color="rgba(255,255,255,0.03)"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="16" fill="url(#prismBg)"/>
+      <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#334155" stroke-width="1.5" opacity="0.6"/>
+      <path d="M20 44 L32 18 L44 44" fill="none" stroke="url(#emeraldEdge)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M44 44 L32 18 L20 44" fill="none" stroke="url(#coralEdge)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M22 42 L32 22 L42 42 Z" fill="url(#facet)"/>
+      <path d="M20 44 L44 44" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="24" cy="28" rx="8" ry="4" fill="rgba(255,255,255,0.1)" transform="rotate(-20 24 28)"/>
+    </svg>`;
+  }
+
+  function getArdevaWordmarkSplash() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const strokeColor = isDark ? '#ECFEFF' : '#1E242B';
+    const accentColor = isDark ? '#10B981' : '#059669';
+    const accentColor2 = isDark ? '#22D3EE' : '#0284C7';
+    return `<svg width="280" height="56" viewBox="0 0 140 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 24 L14 4 L24 24" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M32 24 V4 h8 a6 6 0 0 1 0 12 h-8" stroke="${accentColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="38" cy="16" r="1.8" fill="${accentColor}"/>
+      <path d="M50 24 V4 h10 a8 8 0 0 1 0 16 h-10" stroke="${accentColor2}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M72 24 V4 h16 M72 14 h12 M72 24 h16" stroke="${strokeColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M96 4 L106 24 L116 4" stroke="${accentColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M124 24 L134 4 L144 24" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
   function startSplash() {
     const scale = getTimeScale();
     if (scale === 0 || reduced()) return;
@@ -30,20 +72,23 @@
     splash.id = 'ardeva-splash';
     splash.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background-color:#F2F0EA;transition:opacity 320ms ease;';
     if (document.documentElement.classList.contains('dark')) splash.style.backgroundColor = '#0D1014';
-    // Wordmark ΛRDEVΛ + FINΛNZΛS
+    // Prism icon + ΛRDEVΛ + FINΛNZΛS
     splash.innerHTML = `
-      <div id="splash-logo" style="font-family:'Orbitron',sans-serif;font-size:${isAgile ? '2.8rem' : '3.2rem'};font-weight:800;letter-spacing:0.12em;color:#10b981;text-shadow:0 0 30px rgba(16,185,129,0.4);opacity:0;transform:scale(0.9);transition:opacity ${isAgile ? '400' : '600'}ms ease,transform ${isAgile ? '500' : '800'}ms cubic-bezier(0.22,1,0.36,1);">ΛRDEVΛ</div>
+      <div id="splash-prism" style="opacity:0;transform:scale(0.9);transition:opacity ${isAgile ? '400' : '600'}ms ease,transform ${isAgile ? '500' : '800'}ms cubic-bezier(0.22,1,0.36,1);">${getPrismIconSVG(isAgile ? 48 : 64)}</div>
+      <div id="splash-logo" style="margin-top:${isAgile ? '12' : '16'}px;opacity:0;transform:scale(0.95);transition:opacity ${isAgile ? '400' : '600'}ms ease,transform ${isAgile ? '500' : '800'}ms cubic-bezier(0.22,1,0.36,1);">${getArdevaWordmarkSplash()}</div>
       <div id="splash-sub" style="margin-top:${isAgile ? '10' : '14'}px;font-family:'Orbitron',sans-serif;font-size:${isAgile ? '1rem' : '1.2rem'};font-weight:700;letter-spacing:0.34em;color:#334155;opacity:0;transition:opacity ${isAgile ? '300' : '400'}ms ease,letter-spacing ${isAgile ? '400' : '800'}ms ease;">FINΛNZΛS</div>
     `;
     document.body.appendChild(splash);
     const mainTitle = document.getElementById('sidebar-brand-mark') || document.getElementById('mobile-brand-mark');
     if (!mainTitle) { splash.remove(); return; }
 
-    // Fase 1: reveal wordmark (0-950ms cinematic / 0-450ms agile)
+    // Fase 1: reveal prism + wordmark (0-950ms cinematic / 0-450ms agile)
     const t1 = isAgile ? 150 : 350;
     setTimeout(() => {
+      const prism = splash.querySelector('#splash-prism');
       const logo = splash.querySelector('#splash-logo');
       const sub = splash.querySelector('#splash-sub');
+      if (prism) { prism.style.opacity = '1'; prism.style.transform = 'scale(1)'; }
       if (logo) { logo.style.opacity = '1'; logo.style.transform = 'scale(1)'; }
       setTimeout(() => {
         if (sub) sub.style.opacity = '1';

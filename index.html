@@ -116,7 +116,7 @@
               </svg>
             </div>
             <div class="min-w-0">
-              <h1 id="topbar-title" class="text-base sm:text-lg font-bold tracking-tight truncate">ARDEVA</h1>
+              <h1 id="topbar-title" class="text-base sm:text-lg font-bold tracking-tight truncate font-['Orbitron',sans-serif]">ARDEVA</h1>
               <p id="topbar-subtitle" class="text-[11px] sm:text-xs text-paper-500 dark:text-slate-400 truncate">Personal · Sin anuncios</p>
             </div>
           </div>
@@ -686,6 +686,32 @@
         return ACCENTS[db.settings.accent] || ACCENTS.emerald;
       }
 
+      // -----------------------------------------------------------------------
+      // WORDMARK SVG ΛRDEVΛ — geometría futurista ARDEVA
+      // -----------------------------------------------------------------------
+      function getArdevaWordmarkSVG(context = 'sidebar') {
+        const isDark = db.settings.theme === 'dark';
+        const strokeColor = isDark ? '#ECFEFF' : '#1E242B';
+        const accentColor = isDark ? '#10B981' : '#059669';
+        const accentColor2 = isDark ? '#22D3EE' : '#0284C7';
+        const size = context === 'mobile' ? 'w-4 h-4' : 'w-5 h-5';
+        return `<svg class="${size} inline-block" viewBox="0 0 140 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Λ -->
+          <path d="M4 24 L14 4 L24 24" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- R -->
+          <path d="M32 24 V4 h8 a6 6 0 0 1 0 12 h-8" stroke="${accentColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="38" cy="16" r="1.8" fill="${accentColor}"/>
+          <!-- D -->
+          <path d="M50 24 V4 h10 a8 8 0 0 1 0 16 h-10" stroke="${accentColor2}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- E -->
+          <path d="M72 24 V4 h16 M72 14 h12 M72 24 h16" stroke="${strokeColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- V -->
+          <path d="M96 4 L106 24 L116 4" stroke="${accentColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- Λ -->
+          <path d="M124 24 L134 4 L144 24" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`;
+      }
+
       function applyThemeAndBrand() {
         const html = document.documentElement;
         const isDark = db.settings.theme === 'dark';
@@ -701,7 +727,13 @@
 
         const sbName = document.getElementById('sidebar-brand-name');
         const sbSub = document.getElementById('sidebar-brand-sub');
-        if (sbName) sbName.textContent = brandName;
+        if (sbName) {
+          if (brandName === 'ARDEVA') {
+            sbName.innerHTML = getArdevaWordmarkSVG('sidebar');
+          } else {
+            sbName.textContent = brandName;
+          }
+        }
         if (sbSub) sbSub.textContent = brandSub;
 
         // Aplicar color de acento en logos y botones primarios fijos
@@ -1870,29 +1902,31 @@
         const isExploded = rawPct > 100;
         const fillColor = isExploded ? '#e11d48' : (isLimit ? '#f59e0b' : accent.hex);
         const fillColor2 = isExploded ? '#be123c' : (isLimit ? '#d97706' : accent.hex);
-        const liqTop = 180 - (pct / 100) * 160;
+        // Nivel del líquido dentro de viewBox 200x200
+        const liqTop = 200 - (pct / 100) * 176; // r=88, centro en 100,100
         const stateCls = isExploded ? 'budget-exploded-sphere' : (isLimit ? 'budget-limit-sphere' : '');
         const crackSvg = (isLimit || isExploded) ? `
           <g class="budget-cracks" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" fill="none" stroke-linecap="round">
-            <path d="M90 25 l-10 20 l12 16 l-8 22" />
-            <path d="M90 25 l16 12 l-6 18 l14 14" />
-            <path d="M48 98 l16 -10 l10 14 l18 -8" />
-            <path d="M132 120 l-14 -12 l-8 16 l-16 -6" />
+            <path d="M100 22 l-10 20 l12 16 l-8 22" />
+            <path d="M100 22 l16 12 l-6 18 l14 14" />
+            <path d="M55 105 l16 -10 l10 14 l18 -8" />
+            <path d="M145 125 l-14 -12 l-8 16 l-16 -6" />
           </g>` : '';
         const burstSvg = isExploded ? `
           <g class="budget-burst-debris" fill="${fillColor}">
-            <circle cx="62" cy="58" r="3" /><circle cx="118" cy="50" r="2.2" />
-            <circle cx="80" cy="38" r="1.8" /><circle cx="124" cy="88" r="2.6" />
-            <circle cx="54" cy="112" r="2" /><circle cx="108" cy="130" r="2.4" />
+            <circle cx="68" cy="62" r="3" /><circle cx="132" cy="55" r="2.2" />
+            <circle cx="88" cy="40" r="1.8" /><circle cx="138" cy="95" r="2.6" />
+            <circle cx="60" cy="118" r="2" /><circle cx="120" cy="135" r="2.4" />
           </g>` : '';
-        // Ondas periódicas seamless: período exacto 180px, path total 360px (2 ciclos)
-        const wavePathA = 'M -180 0 Q -135 -12 -90 0 Q -45 -12 0 0 Q 45 -12 90 0 Q 135 -12 180 0 L 180 200 L -180 200 Z';
-        const wavePathB = 'M -180 0 Q -135 12 -90 0 Q -45 12 0 0 Q 45 12 90 0 Q 135 12 180 0 L 180 200 L -180 200 Z';
+        // Ondas periódicas seamless: viewBox 200x200, clip r=88, waves 400px (2 ciclos de 200px)
+        // Path: M 0 y Q 50 y-12 100 y T 200 y Q 250 y-12 300 y T 400 y L 400 260 L 0 260 Z
+        const wavePathA = 'M 0 0 Q 50 -12 100 0 T 200 0 Q 250 -12 300 0 T 400 0 L 400 260 L 0 260 Z';
+        const wavePathB = 'M 0 0 Q 50 12 100 0 T 200 0 Q 250 12 300 0 T 400 0 L 400 260 L 0 260 Z';
         return `
           <div class="relative w-44 h-44 mx-auto flex items-center justify-center ${stateCls}">
-            <svg viewBox="0 0 180 180" class="w-full h-full budget-sphere-svg" role="img" aria-label="Progreso de presupuesto">
+            <svg viewBox="0 0 200 200" class="w-full h-full budget-sphere-svg" role="img" aria-label="Progreso de presupuesto">
               <defs>
-                <clipPath id="waveCircleClip"><circle cx="90" cy="90" r="80" /></clipPath>
+                <clipPath id="budget-tank-clip"><circle cx="100" cy="100" r="88" /></clipPath>
                 <radialGradient id="glassGradient" cx="30%" cy="20%" r="80%">
                   <stop offset="0%" stop-color="rgba(255,255,255,0.18)" />
                   <stop offset="50%" stop-color="rgba(255,255,255,0.05)" />
@@ -1900,22 +1934,22 @@
                 </radialGradient>
               </defs>
               <!-- Bezel metálico -->
-              <circle cx="90" cy="90" r="82" fill="none" stroke="url(#glassGradient)" stroke-width="3" opacity="0.6" />
-              <circle cx="90" cy="90" r="79" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.5" />
+              <circle cx="100" cy="100" r="92" fill="none" stroke="url(#glassGradient)" stroke-width="3" opacity="0.6" />
+              <circle cx="100" cy="100" r="89" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.5" />
               ${crackSvg}
-              <g clip-path="url(#waveCircleClip)">
-                <rect x="0" y="0" width="180" height="180" fill="currentColor" fill-opacity="0.04" />
+              <g clip-path="url(#budget-tank-clip)">
+                <rect x="0" y="0" width="200" height="200" fill="currentColor" fill-opacity="0.04" />
                 <g class="budget-liquid" style="--liq-y:${liqTop.toFixed(1)}">
                   <g class="budget-waves" style="transform: translateY(${liqTop.toFixed(1)}px)">
                     <path class="wave-front" d="${wavePathA}" fill="${fillColor}" fill-opacity="0.55" />
                     <path class="wave-back" d="${wavePathB}" fill="${fillColor2}" fill-opacity="0.6" />
                   </g>
                   <!-- Menisco luminoso en la superficie -->
-                  <ellipse cx="90" cy="${liqTop}" rx="72" ry="3.5" fill="rgba(255,255,255,0.22)" class="budget-meniscus" />
+                  <ellipse cx="100" cy="${liqTop}" rx="80" ry="4" fill="rgba(255,255,255,0.22)" class="budget-meniscus" />
                 </g>
               </g>
               <!-- Reflexión especular superior izquierda -->
-              <ellipse cx="62" cy="52" rx="28" ry="18" fill="rgba(255,255,255,0.14)" transform="rotate(-25 62 52)" />
+              <ellipse cx="68" cy="55" rx="30" ry="20" fill="rgba(255,255,255,0.14)" transform="rotate(-25 68 55)" />
               ${burstSvg}
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
