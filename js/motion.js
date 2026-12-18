@@ -15,6 +15,7 @@
       const lv = raw ? (JSON.parse(raw)?.settings?.motionLevel || 'cinematic') : 'cinematic';
       if (lv === 'subtle') return 0;
       if (lv === 'agile') return 0.48;
+      if (lv === 'full' || lv === 'cinematic' || !lv) return 1.0;
       return 1.0;
     } catch (e) { return 1.0; }
   }
@@ -136,7 +137,7 @@
   }
 
   // ------------------------------------------------------------------
-  // C2: animateNumbers — roll de dígitos con easeOutExpo
+  // C2/V5-10: animateOdometer — rueda de auto con tambores verticales
   // ------------------------------------------------------------------
   function fmtNum(n, suffix) {
     const sign = n < 0 ? '-' : '';
@@ -145,39 +146,89 @@
     return sign + '$' + grouped + (suffix ? ' CLP' : '');
   }
 
-  function randomDigits(len) {
-    let s = '';
-    for (let i = 0; i < len; i++) s += Math.floor(Math.random() * 10);
-    return s;
+  function buildOdoStrip(targetDigit, extraCycles = 2) {
+    // Strip con 2 ciclos de 0-9 para giro suave
+    const digits = '0123456789'.repeat(extraCycles + 1);
+    return digits.split('').map(d => `<span style="display:block;height:1.15em;line-height:1.15em;text-align:center;">${d}</span>`).join('');
   }
 
-  function animateNumbers(root) {
+  function animateOdometer(root) {
     const scale = getTimeScale();
     if (scale === 0 || reduced()) return;
     const scope = root || document;
-    scope.querySelectorAll('[data-anim-num]').forEach(el => {
+    // No re-animar si está escribiendo en búsqueda
+    const searchInput = document.getElementById('tx-search-input');
+    if (searchInput && document.activeElement === searchInput) return;
+
+    scope.querySelectorAll('[data-anim-num]').forEach((el, idx) => {
+      if (el.dataset.odoDone) return;
+      el.dataset.odoDone = '1';
       const target = parseInt(el.dataset.animNum, 10);
       const finalText = el.dataset.animText || fmtNum(target);
-      if (!isFinite(target)) return;
-      const digits = Math.abs(target).toString().length;
-      const dur = scale === 1 ? 1150 : 550;
-      const rollDur = Math.min(480 * scale, dur * 0.45);
-      const t0 = performance.now();
-      let lastText = '';
-      (function drive(now) {
-        const p = Math.min(1, (now - t0) / dur);
-        if (p < rollDur / dur) {
-          const digitsStr = randomDigits(digits);
-          const display = (target < 0 ? '-' : '') + '$' + digitsStr.padStart(digits, '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-          el.textContent = display + (finalText.includes('CLP') ? ' CLP' : '');
+      if (!isFinite(target)) { el.textContent = finalText; return; }
+
+      const isNeg = target < 0;
+      const absTarget = Math.abs(Math.round(target));
+      const digits = absTarget.toString();
+      const hasSuffix = finalText.includes('CLP');
+      const hasSign = finalText.trim().startsWith('+') || finalText.trim().startsWith('-');
+
+      // Construir HTML con tambores para cada dígito
+      let html = '';
+      if (isNeg || hasSign) html += `<span>${isNeg ? '-' : (hasSign && finalText.trim().startsWith('+') ? '+' : '')}</span>`;
+      html += '<span>$</span>';
+
+      // Agrupar dígitos con separadores de miles
+      const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const chars = grouped.split('');
+
+      chars.forEach((ch, ci) => {
+        if (ch === '.') {
+          html += '<span style="display:inline-block;width:0.3em;">.</span>';
         } else {
-          const easeP = 1 - Math.pow(1 - p, 4);
-          const v = Math.round(target * easeP);
-          el.textContent = fmtNum(v, finalText.includes('CLP'));
+          const d = parseInt(ch, 10);
+          // Cada tambor: ventana + strip vertical
+          const strip = buildOdoStrip(d, 2);
+          // Posición final: último ciclo, dígito d → translateY(-(d + 10) * 1.15em)
+          const finalY = -(d + 10) * 1.15;
+          // Inicio: posición aleatoria en el primer ciclo
+          const startY = -(Math.floor(Math.random() * 10)) * 1.15;
+          const delay = (idx * 60 + ci * 45) * scale;
+          const dur = (1100 + ci * 50) * scale;
+
+          html += `<span class="odo-window" style="display:inline-flex;overflow:hidden;height:1.15em;vertical-align:bottom;">
+            <span class="odo-strip" data-odo-target="${finalY}" style="display:flex;flex-direction:column;transform:translateY(${startY}em);transition:transform ${dur}ms cubic-bezier(0.16,1,0.3,1) ${delay}ms;">
+              ${strip}
+            </span>
+          </span>`;
         }
-        if (p < 1) requestAnimationFrame(drive); else el.textContent = finalText;
-      })(t0);
+      });
+      if (hasSuffix) html += '<span> CLP</span>';
+
+      el.innerHTML = html;
+
+      // Animar cada strip a su posición final
+      const strips = el.querySelectorAll('.odo-strip');
+      strips.forEach(strip => {
+        const targetY = strip.dataset.odoTarget;
+        setTimeout(() => {
+          strip.style.transition = `transform ${dur}ms cubic-bezier(0.16,1,0.3,1) ${delay}ms`;
+          strip.style.transform = `translateY(${targetY}em)`;
+        }, 50);
+      });
+
+      // Limpiar a texto plano al terminar
+      const totalDur = (idx * 60 + chars.filter(c => c !== '.').length * 45 + 1100 + chars.filter(c => c !== '.').length * 50) * scale + 100;
+      setTimeout(() => {
+        el.textContent = finalText;
+        delete el.dataset.odoDone;
+      }, totalDur);
     });
+  }
+
+  // Mantener animateNumbers como alias para compatibilidad
+  function animateNumbers(root) {
+    return animateOdometer(root);
   }
 
   // ------------------------------------------------------------------
@@ -275,6 +326,7 @@
   // ------------------------------------------------------------------
   window.ARDEVA_MOTION = {
     getTimeScale,
+    animateOdometer,
     animateNumbers,
     textSweep,
     chartEntrances,
@@ -324,7 +376,6 @@
     },
     // M3/F5-4: cortinillas de pestaña cinematográficas (~1000-1150ms)
     transitionToTab(nextTab, onSwap) {
-      const reducedMode = reduced();
       const stage = document.createElement('div');
       stage.id = 'ardeva-tab-stage';
       stage.style.cssText = 'position:fixed;inset:0;z-index:9996;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 140ms ease;pointer-events:auto;';
@@ -333,11 +384,11 @@
       const scale = getTimeScale();
       const reducedMode = reduced() || scale === 0;
       const timings = {
-        inicio: { swap: reducedMode ? 0 : Math.round(180 * scale), total: reducedMode ? 150 : Math.round(360 * scale) },
-        cuentas: { swap: reducedMode ? 0 : Math.round(1100 * scale), total: reducedMode ? 150 : Math.round(2200 * scale) },
-        resumen: { swap: reducedMode ? 0 : Math.round(480 * scale), total: reducedMode ? 150 : Math.round(1000 * scale) },
-        presupuesto: { swap: reducedMode ? 0 : Math.round(950 * scale), total: reducedMode ? 150 : Math.round(2300 * scale) },
-        metas: { swap: reducedMode ? 0 : Math.round(1050 * scale), total: reducedMode ? 150 : Math.round(2100 * scale) },
+        inicio: { swap: reducedMode ? 0 : Math.round(200 * scale), total: reducedMode ? 150 : Math.round(700 * scale) },
+        cuentas: { swap: reducedMode ? 0 : Math.round(1050 * scale), total: reducedMode ? 150 : Math.round(2100 * scale) },
+        resumen: { swap: reducedMode ? 0 : Math.round(950 * scale), total: reducedMode ? 150 : Math.round(1900 * scale) },
+        presupuesto: { swap: reducedMode ? 0 : Math.round(1100 * scale), total: reducedMode ? 150 : Math.round(2200 * scale) },
+        metas: { swap: reducedMode ? 0 : Math.round(1000 * scale), total: reducedMode ? 150 : Math.round(2000 * scale) },
       };
       const t = timings[nextTab] || timings.inicio;
 

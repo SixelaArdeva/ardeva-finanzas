@@ -716,8 +716,9 @@
         const html = document.documentElement;
         const isDark = db.settings.theme === 'dark';
         html.classList.toggle('dark', isDark);
-        const ml = db.settings.motionLevel || 'cinematic';
-        document.body.classList.toggle('reduced-motion', ml === 'subtle');
+      const ml = ['cinematic', 'agile', 'subtle'].includes(db.settings.motionLevel) ? db.settings.motionLevel : 'cinematic';
+      db.settings.motionLevel = ml;
+      document.body.classList.toggle('reduced-motion', ml === 'subtle');
         document.getElementById('meta-theme-color')?.setAttribute('content', isDark ? '#0D1014' : '#F2F0EA');
 
         const accent = getAccent();
@@ -3178,8 +3179,8 @@
             <div class="flex flex-wrap items-center justify-between gap-3 px-1">
               <div class="flex items-center gap-3 flex-wrap">
                 <h2 class="text-sm font-bold text-paper-700 dark:text-slate-200">🤝 Préstamos entre personas</h2>
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">Me deben: ${loans.totalToCollect > 0 ? `+${formatCLP(loans.totalToCollect)}` : '$0'}</span>
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-600/10 text-amber-700 dark:text-amber-400 text-[11px] font-bold">Debo devolver: ${loans.totalToRepay > 0 ? `-${formatCLP(loans.totalToRepay)}` : '$0'}</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">Me deben: ${loans.totalToCollect > 0 ? `+<span data-anim-num="${loans.totalToCollect}" data-anim-text="${formatCLP(loans.totalToCollect)}">${formatCLP(loans.totalToCollect)}</span>` : '$0'}</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-600/10 text-amber-700 dark:text-amber-400 text-[11px] font-bold">Debo devolver: ${loans.totalToRepay > 0 ? `-<span data-anim-num="${loans.totalToRepay}" data-anim-text="${formatCLP(loans.totalToRepay)}">${formatCLP(loans.totalToRepay)}</span>` : '$0'}</span>
               </div>
               <div class="flex items-center gap-2">
                 <button type="button" data-action="open-loan-lent" class="px-3 py-1.5 rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold transition">+ Presté</button>
