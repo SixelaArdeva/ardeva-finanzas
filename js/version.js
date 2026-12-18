@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 5,
-    fix: 10,
-    tag: 'v5 · fix 5.10',
-    shortTag: 'v5.10',
+    fix: 11,
+    tag: 'v5 · fix 5.11',
+    shortTag: 'v5.11',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v5 · fix 5.11', summary: 'Gráficas elaboradas desde vacío (barras, área, dona WAAPI) y morphing coreografiado real Dona↔Barras↔Línea con tooltips.' },
       { ver: 'v5 · fix 5.10', summary: 'Odometer mecánico rueda de auto con tambores verticales y intros de pestaña garantizadas en modo cinematográfico.' },
       { ver: 'v5 · fix 5.9', summary: 'Fix corte lateral tanque presupuesto (ondas 400px seamless), icono prisma esmeralda-coral y wordmark SVG ΛRDEVΛ.' },
       { ver: 'v5 · fix 5.8', summary: 'Presupuesto Satisfactory con ondas calmadas, paleta roja integral en modo reventado, cortinilla cinematográfica y limpieza final.' },

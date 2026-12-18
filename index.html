@@ -1631,10 +1631,10 @@
           const expY = padT + plotH - expH;
           return `
             <g>
-              <rect x="${cx - barW - 1.5}" y="${incY}" width="${barW}" height="${incH}" rx="4" fill="#059669" opacity="${item.isSelected ? '1' : '0.68'}">
+              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx - barW - 1.5}" y="${incY}" width="${barW}" height="${incH}" rx="4" fill="#059669" opacity="${item.isSelected ? '1' : '0.68'}">
                 <title>${item.label}: Ingresos ${formatCLP(item.income)}</title>
               </rect>
-              <rect x="${cx + 1.5}" y="${expY}" width="${barW}" height="${expH}" rx="4" fill="#e11d48" opacity="${item.isSelected ? '1' : '0.68'}">
+              <rect class="flow-bar" data-flow-bar="${idx}" x="${cx + 1.5}" y="${expY}" width="${barW}" height="${expH}" rx="4" fill="#e11d48" opacity="${item.isSelected ? '1' : '0.68'}">
                 <title>${item.label}: Gastos ${formatCLP(item.expense)}</title>
               </rect>
               <text x="${cx}" y="${h - 6}" text-anchor="middle" font-size="9.5" font-weight="${item.isSelected ? '700' : '500'}" fill="currentColor" opacity="${item.isSelected ? '0.95' : '0.55'}">${item.label}</text>
@@ -1696,7 +1696,7 @@
         `).join('');
 
         return `
-          <svg viewBox="0 0 ${w} ${h}" class="w-full h-36 text-paper-700 dark:text-slate-300" role="img" aria-label="Curva de gastos frente a presupuesto">
+          <svg viewBox="0 0 ${w} ${h}" class="w-full h-36 text-paper-700 dark:text-slate-300" data-chart-svg="area" role="img" aria-label="Curva de gastos frente a presupuesto">
             <defs>
               <linearGradient id="budgetFillGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="${accent.hex}" stop-opacity="0.22" />
@@ -1704,11 +1704,11 @@
               </linearGradient>
             </defs>
             ${yGrid}
-            ${areaPath ? `<path d="${areaPath}" fill="url(#budgetFillGrad)" />` : ''}
+            ${areaPath ? `<g class="chart-area-clip"><path class="chart-area-fill" d="${areaPath}" fill="url(#budgetFillGrad)" /></g>` : ''}
             ${budgetLine}
-            ${curve.points.length > 1 ? `<polyline points="${linePts}" fill="none" stroke="${accent.hex}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+            ${curve.points.length > 1 ? `<polyline class="chart-line-poly" points="${linePts}" fill="none" stroke="${accent.hex}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ''}
             ${curve.isCurrentMonth && lastPt.day < curve.totalDays ? `<line x1="${lastX.toFixed(1)}" y1="${lastY.toFixed(1)}" x2="${endX.toFixed(1)}" y2="${projY.toFixed(1)}" stroke="${accent.hex}" stroke-width="2" stroke-dasharray="4 4" opacity="0.7" />` : ''}
-            <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="4.5" fill="#FAF9F5" stroke="${accent.hex}" stroke-width="2.5" />
+            <circle class="chart-end-dot" cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="4.5" fill="#FAF9F5" stroke="${accent.hex}" stroke-width="2.5" />
             ${xLabels}
           </svg>
         `;
@@ -2619,7 +2619,10 @@
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div>
                 <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold bg-paper-200/80 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300">${rangeLabels[ui.summaryRange]}</span>
-                <div class="mt-2 text-3xl font-extrabold tracking-tight tabular-nums ${typeAmountClass}">
+                <div class="mt-2 text-3xl font-extrabold tracking-tight tabular-nums ${typeAmountClass}"
+                  data-tip-label="${ui.summaryType === 'expense' ? 'Gasto total del período' : ui.summaryType === 'income' ? 'Ingreso total del período' : 'Ahorro del período'}"
+                  data-tip-value="${esc(ui.summaryType === 'expense' ? formatCLP(total) : formatCLP(total))}"
+                  data-tip-count="${txList.length} movimientos">
                   ${ui.summaryType === 'expense' ? formatCLP(-total, { suffix: true }) : formatCLP(total, { withSign: true, suffix: true })}
                 </div>
                 ${ui.summaryType === 'savings' ? `<div class="mt-1 text-xs font-semibold text-blue-700 dark:text-blue-300" data-anim-num="${getTotalSavingsPool()}" data-anim-text="Fondo de ahorro acumulado total: ${formatCLP(getTotalSavingsPool())}">Fondo de ahorro acumulado total: ${formatCLP(getTotalSavingsPool())}</div>` : ''}
@@ -2631,7 +2634,7 @@
               </div>
             </div>
 
-            <div class="py-2">
+            <div id="summary-chart-stage" class="py-2">
               ${chartHtml}
             </div>
 
@@ -3765,9 +3768,10 @@
         // Hooks explícitos (sin MutationObserver)
         if (window.ARDEVA_SELECT) window.ARDEVA_SELECT.enhance(main);
         if (window.ARDEVA_CHARTS) window.ARDEVA_CHARTS.scan(main);
-        // C2: animaciones de entrada de Inicio
+        // Odometer numérico en todas las pestañas (data-anim-num)
+        if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.animateNumbers(main);
+        // C2: animaciones de entrada completas de Inicio
         if (window.ARDEVA_MOTION && ui.activeTab === 'inicio') {
-          window.ARDEVA_MOTION.animateNumbers(main);
           window.ARDEVA_MOTION.textSweep(main);
           window.ARDEVA_MOTION.chartEntrances(main);
           window.ARDEVA_MOTION.rowSweep(main);

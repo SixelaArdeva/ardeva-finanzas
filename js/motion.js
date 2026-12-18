@@ -197,7 +197,7 @@
           const dur = (1100 + ci * 50) * scale;
 
           html += `<span class="odo-window" style="display:inline-flex;overflow:hidden;height:1.15em;vertical-align:bottom;">
-            <span class="odo-strip" data-odo-target="${finalY}" style="display:flex;flex-direction:column;transform:translateY(${startY}em);transition:transform ${dur}ms cubic-bezier(0.16,1,0.3,1) ${delay}ms;">
+            <span class="odo-strip" data-odo-target="${finalY}" data-odo-dur="${dur}" data-odo-delay="${delay}" style="display:flex;flex-direction:column;transform:translateY(${startY}em);transition:transform ${dur}ms cubic-bezier(0.16,1,0.3,1) ${delay}ms;">
               ${strip}
             </span>
           </span>`;
@@ -211,8 +211,10 @@
       const strips = el.querySelectorAll('.odo-strip');
       strips.forEach(strip => {
         const targetY = strip.dataset.odoTarget;
+        const sDur = Number(strip.dataset.odoDur) || 1100;
+        const sDelay = Number(strip.dataset.odoDelay) || 0;
         setTimeout(() => {
-          strip.style.transition = `transform ${dur}ms cubic-bezier(0.16,1,0.3,1) ${delay}ms`;
+          strip.style.transition = `transform ${sDur}ms cubic-bezier(0.16,1,0.3,1) ${sDelay}ms`;
           strip.style.transform = `translateY(${targetY}em)`;
         }, 50);
       });
@@ -260,29 +262,53 @@
     if (scale === 0 || reduced()) return;
     const scope = root || document;
 
-    // 6-month flow bars
-    scope.querySelectorAll('.flow-bar, [data-flow-bar]').forEach((el, i) => {
+    // 6-month flow bars — suben desde vacío, stagger 100ms por mes, overshoot ease
+    scope.querySelectorAll('[data-flow-bar]').forEach(el => {
+      const i = Number(el.dataset.flowBar) || 0;
+      if (el.dataset.flowSeen) return;
+      el.dataset.flowSeen = '1';
       el.style.transform = 'scaleY(0)';
-      el.style.transformOrigin = 'bottom';
-      el.style.transition = `transform ${1100 * scale}ms cubic-bezier(0.22,1,0.36,1) ${i * 90 * scale}ms`;
+      el.style.transition = `transform ${1200 * scale}ms cubic-bezier(0.22,1.15,0.36,1) ${i * 100 * scale}ms`;
       requestAnimationFrame(() => requestAnimationFrame(() => {
         el.style.transform = 'scaleY(1)';
-        setTimeout(() => { el.style.transition = ''; el.style.transform = ''; }, 1100 * scale + i * 90 * scale + 100);
+        setTimeout(() => { el.style.transition = ''; el.style.transform = ''; }, 1200 * scale + i * 100 * scale + 140);
       }));
     });
 
-    // Cumulative area chart
-    scope.querySelectorAll('svg[data-chart-svg="area"], svg[data-chart-svg="line"]').forEach(svg => {
-      const poly = svg.querySelector('.chart-line-poly, .area-fill');
-      if (poly && !svg.dataset.areaSeen) {
-        svg.dataset.areaSeen = '1';
-        const len = poly.getTotalLength ? poly.getTotalLength() : 1000;
+    // Cumulative area chart (Inicio) — línea dibuja + clip reveal del área + dot pop
+    scope.querySelectorAll('svg[data-chart-svg="area"]').forEach(svg => {
+      if (svg.dataset.areaSeen) return;
+      svg.dataset.areaSeen = '1';
+      const poly = svg.querySelector('.chart-line-poly');
+      const clip = svg.querySelector('.chart-area-clip');
+      const dot = svg.querySelector('.chart-end-dot');
+      const dur = 1400 * scale;
+      if (poly) {
+        const len = poly.getTotalLength ? poly.getTotalLength() : 1200;
         poly.style.strokeDasharray = len;
         poly.style.strokeDashoffset = len;
-        poly.style.transition = `stroke-dashoffset ${1400 * scale}ms cubic-bezier(0.22,1,0.36,1)`;
+        poly.style.transition = `stroke-dashoffset ${dur}ms cubic-bezier(0.22,1,0.36,1)`;
         requestAnimationFrame(() => requestAnimationFrame(() => {
           poly.style.strokeDashoffset = '0';
-          setTimeout(() => { poly.style.strokeDasharray = ''; poly.style.strokeDashoffset = ''; poly.style.transition = ''; }, 1400 * scale + 100);
+          setTimeout(() => { poly.style.strokeDasharray = ''; poly.style.strokeDashoffset = ''; poly.style.transition = ''; }, dur + 120);
+        }));
+      }
+      if (clip) {
+        clip.style.clipPath = 'inset(0% 100% 0% 0%)';
+        clip.style.transition = `clip-path ${dur}ms cubic-bezier(0.22,1,0.36,1) ${150 * scale}ms`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          clip.style.clipPath = 'inset(0% 0% 0% 0%)';
+          setTimeout(() => { clip.style.clipPath = ''; clip.style.transition = ''; }, dur + 300);
+        }));
+      }
+      if (dot) {
+        dot.style.transform = 'scale(0)';
+        dot.style.transformBox = 'fill-box';
+        dot.style.transformOrigin = 'center';
+        dot.style.transition = `transform ${420 * scale}ms cubic-bezier(0.34,1.56,0.64,1) ${dur * 0.9}ms`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          dot.style.transform = 'scale(1)';
+          setTimeout(() => { dot.style.transition = ''; dot.style.transform = ''; }, dur + 200);
         }));
       }
     });

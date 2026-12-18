@@ -51,7 +51,6 @@
   }
 
   // ---------- Dona: secuencial con leyenda sincronizada ----------
-  let donutSig = '';
   function initDonut(svg) {
     const slices = Array.from(svg.querySelectorAll('.donut-seg'));
     if (!slices.length) return;
@@ -68,37 +67,42 @@
       return db - da;
     });
     const sig = sorted.map(s => s.dataset.donutSlice + ':' + s.getAttribute('stroke-dasharray')).join('|');
-    svg.dataset.lastDonutSig = sig;
-    if (sig === donutSig) return;
-    donutSig = sig;
+    // Replay por elemento SVG: cada re-render/reentrada dibuja de nuevo
+    if (svg.dataset.donutSigDone === sig) return;
+    svg.dataset.donutSigDone = sig;
 
     // Base track visible
     const baseTrack = svg.querySelector('.donut-base-track');
     if (baseTrack) baseTrack.style.opacity = '1';
 
-    // Secuencia: cada segmento dibuja su arco + leyenda
+    // Secuencia: cada segmento dibuja su arco + leyenda (~320ms stagger, ~2s total)
     sorted.forEach((s, i) => {
-      const delay = i * 260 * scale;
-      const drawDur = (420 - i * 20) * scale;
-      const dashArray = s.getAttribute('stroke-dasharray') || '';
-      const dashOffset = s.getAttribute('stroke-dashoffset') || '0';
-      const circ = parseFloat(dashArray.split(' ')[1] || '0') + parseFloat(dashArray.split(' ')[0] || '0');
-      const segLen = parseFloat(dashArray.split(' ')[0] || '0');
-      const startOffset = parseFloat(dashOffset) || 0;
+      const delay = i * 320 * scale;
+      const drawDur = Math.max(280, (430 - i * 15)) * scale;
+      const parts = (s.getAttribute('stroke-dasharray') || '').trim().split(/\s+/).map(Number);
+      const segLen = parts[0] || 0;
+      const rest = parts.slice(1).reduce((a, b) => a + b, 0);
+      const circ = segLen + rest;
+      const startOffset = parseFloat(s.getAttribute('stroke-dashoffset')) || 0;
 
-      // Estado inicial: arco vacío
+      // Estado inicial: arco vacío (nunca invisible tras fallback)
       s.style.strokeDasharray = `0 ${circ}`;
       s.style.strokeDashoffset = startOffset;
       s.style.opacity = '1';
 
-      // Animar dibujo
-      setTimeout(() => {
-        s.style.transition = `stroke-dasharray ${drawDur}ms cubic-bezier(0.22,1,0.36,1), stroke-dashoffset ${drawDur}ms cubic-bezier(0.22,1,0.36,1), stroke-width 220ms ease, opacity 220ms ease, filter 220ms ease`;
-        s.style.strokeDasharray = `${segLen} ${circ - segLen}`;
-        s.style.strokeDashoffset = startOffset;
-      }, delay);
+      const from = { strokeDasharray: `0 ${circ}`, strokeDashoffset: startOffset };
+      const to = { strokeDasharray: `${segLen} ${Math.max(0, circ - segLen)}`, strokeDashoffset: startOffset };
+      if (s.animate) {
+        // WAAPI fill:'both' → backwards durante el delay (arco vacío) y forwards al terminar (visible)
+        s.animate([from, to], { duration: drawDur, delay, easing: 'cubic-bezier(0.22,1,0.36,1)', fill: 'both' });
+      } else {
+        // Fallback: transición CSS con delay
+        s.style.transition = `stroke-dasharray ${drawDur}ms cubic-bezier(0.22,1,0.36,1) ${delay}ms, stroke-dashoffset ${drawDur}ms cubic-bezier(0.22,1,0.36,1) ${delay}ms, stroke-width 220ms ease, opacity 220ms ease, filter 220ms ease`;
+        s.style.strokeDasharray = `${segLen} ${Math.max(0, circ - segLen)}`;
+        setTimeout(() => { s.style.transition = ''; }, delay + drawDur + 80);
+      }
 
-      // Leyenda sincronizada (~140ms después)
+      // Leyenda sincronizada (~140ms después del inicio del arco)
       const row = document.querySelector(`.donut-legend-row[data-donut-slice="${CSS.escape(s.dataset.donutSlice)}"]`);
       if (row && !row.classList.contains('leg-in')) {
         setTimeout(() => row.classList.add('leg-in'), delay + 140 * scale);
@@ -165,7 +169,7 @@
     const currentType = svg.dataset.chartSvg;
     const r = svg.getBoundingClientRect();
 
-    // Clone del SVG saliente
+    // Clone del SVG saliente dentro del stage
     morphClone = document.createElement('div');
     morphClone.id = 'ardeva-chart-morph';
     morphClone.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`;
@@ -175,38 +179,71 @@
     morphClone.appendChild(clone);
     document.body.appendChild(morphClone);
 
-    // Animación de salida según tipo
-    const exitDur = (currentType === 'donut' ? 420 : currentType === 'bar' ? 350 : 380) * scale;
-    morphClone.style.transition = `opacity ${exitDur}ms ease, transform ${exitDur}ms cubic-bezier(0.22,1,0.36,1), filter ${exitDur}ms ease`;
+    const exitDur = ({ donut: 460, bar: 400, line: 430, area: 430 })[currentType] || 420;
+    const dur = exitDur * scale;
 
+    // ---- Salida direccional del clon (WAAPI, fill forwards) ----
     if (currentType === 'donut') {
-      // Dona → se desenrolla hacia abajo
-      morphClone.style.transform = 'scaleY(0.3) translateY(20px)';
-      morphClone.style.filter = 'blur(2px)';
+      // La dona se desenrolla: cada arco se vacía de derecha a izquierda
+      clone.querySelectorAll('.donut-seg').forEach((s, i) => {
+        const parts = (s.getAttribute('stroke-dasharray') || '').trim().split(/\s+/).map(Number);
+        const segLen = parts[0] || 0;
+        const rest = parts.slice(1).reduce((a, b) => a + b, 0);
+        const circ = segLen + rest;
+        const off = s.getAttribute('stroke-dashoffset') || '0';
+        if (s.animate) {
+          s.animate(
+            [{ strokeDasharray: `${segLen} ${rest}`, strokeDashoffset: off },
+             { strokeDasharray: `0 ${circ}`, strokeDashoffset: off }],
+            { duration: dur * 0.8, delay: i * 30 * scale, easing: 'cubic-bezier(0.55,0,0.85,0.4)', fill: 'forwards' });
+        }
+      });
     } else if (currentType === 'bar') {
-      // Barras → se comprimen hacia los picos
-      morphClone.style.transform = 'scaleY(0.6)';
-      morphClone.style.filter = 'brightness(1.2)';
+      // Las barras se comprimen hacia la base en ola (se convierten en puntos bajos)
+      clone.querySelectorAll('.chart-bar-rect').forEach((b) => {
+        const bi = parseInt(b.style.getPropertyValue('--bar-i'), 10) || 0;
+        if (b.animate) {
+          b.animate([{ transform: 'scaleY(1)', opacity: 0.9 }, { transform: 'scaleY(0.1)', opacity: 0.4 }],
+            { duration: dur * 0.75, delay: bi * 28 * scale, easing: 'cubic-bezier(0.5,0,0.75,0.4)', fill: 'forwards' });
+        }
+      });
     } else {
-      // Línea → se desvanece
-      morphClone.style.opacity = '0.6';
-      morphClone.style.transform = 'scaleX(0.9)';
+      // Línea/área: el trazo se retrae de derecha a izquierda y los puntos se apagan
+      const poly = clone.querySelector('.chart-line-poly, polyline');
+      if (poly && poly.getTotalLength) {
+        const len = poly.getTotalLength();
+        poly.style.strokeDasharray = len;
+        poly.style.strokeDashoffset = 0;
+        if (poly.animate) {
+          poly.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: len }],
+            { duration: dur * 0.9, easing: 'cubic-bezier(0.6,0,0.8,0.4)', fill: 'forwards' });
+        }
+      }
+      clone.querySelectorAll('.chart-line-dot, .chart-end-dot').forEach((d, i) => {
+        const di = parseInt(d.style.getPropertyValue('--dot-i'), 10) || i;
+        if (d.animate) {
+          d.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }],
+            { duration: dur * 0.45, delay: di * 22 * scale, easing: 'ease-in', fill: 'forwards' });
+        }
+      });
     }
 
+    // Fundido del contenedor: solapa con la entrada del nuevo gráfico
+    morphClone.style.transition = `opacity ${Math.round(dur * 0.85)}ms ease ${Math.round(dur * 0.3)}ms, transform ${Math.round(dur * 0.85)}ms cubic-bezier(0.22,1,0.36,1) ${Math.round(dur * 0.3)}ms`;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       morphClone.style.opacity = '0';
-      morphClone.style.transform = currentType === 'donut' ? 'scaleY(0.1) translateY(40px)' : 'scale(0.95)';
+      morphClone.style.transform = (currentType === 'line' || currentType === 'area') ? 'scaleX(0.94)' : 'scale(0.94) translateY(10px)';
     }));
 
-    // Swap a mitad de la transición
-    const swapDelay = exitDur * 0.6;
+    // Swap a ~55% para que la entrada del nuevo gráfico se solape con la salida
+    const swapDelay = dur * 0.55;
     setTimeout(() => { try { done(); } catch (e) {} }, swapDelay);
 
-    // Limpieza
+    // Limpieza garantizada
     setTimeout(() => {
       if (morphClone && morphClone.parentNode) morphClone.remove();
       morphClone = null;
-    }, exitDur + 200);
+    }, dur + 320);
   }
 
   // ---------- Entrada barras/línea ----------
@@ -218,6 +255,20 @@
     if (svg.dataset.chartSig === sig) return;
     svg.dataset.chartSig = sig;
     svg.classList.add('chart-enter');
+
+    // Línea: dibujo progresivo por longitud real del trazo
+    const poly = svg.querySelector('.chart-line-poly');
+    if (poly && poly.getTotalLength) {
+      const len = poly.getTotalLength();
+      poly.style.strokeDasharray = len;
+      poly.style.strokeDashoffset = len;
+      poly.style.transition = `stroke-dashoffset ${Math.round(700 * scale)}ms cubic-bezier(0.22,1,0.36,1) ${Math.round(150 * scale)}ms`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        poly.style.strokeDashoffset = '0';
+        setTimeout(() => { poly.style.strokeDasharray = ''; poly.style.strokeDashoffset = ''; poly.style.transition = ''; }, 700 * scale + 500);
+      }));
+    }
+
     setTimeout(() => svg.classList.remove('chart-enter'), 1100 * scale);
   }
 
