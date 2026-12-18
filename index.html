@@ -1732,7 +1732,7 @@
           <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
             <div class="relative w-48 h-48 sm:w-56 sm:h-56 shrink-0 flex items-center justify-center">
               <svg viewBox="0 0 ${size} ${size}" class="w-full h-full ${focusId ? 'has-donut-focus' : ''}" data-chart-svg="donut" data-total-value="${esc(formatCLP(total))}" data-total-pct="100%" role="img" aria-label="Distribución por categoría">
-                <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.08" stroke-width="22" />
+                <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.08" stroke-width="22" class="donut-base-track" />
                 ${slices}
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">

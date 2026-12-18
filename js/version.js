@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 5,
-    fix: 6,
-    tag: 'v5 · fix 5.6',
-    shortTag: 'v5.6',
+    fix: 7,
+    tag: 'v5 · fix 5.7',
+    shortTag: 'v5.7',
     updatedAt: '18 dic 2026',
     changelog: [
+      { ver: 'v5 · fix 5.7', summary: 'Resumen obra maestra: dona secuencial sincronizada, foco segregado, morphing real entre gráficas y tooltips ricos.' },
       { ver: 'v5 · fix 5.6', summary: 'Inicio con cascada cinematográfica completa, cortinillas pausadas en Cuentas/Metas y banner de bienvenida de mes automático.' },
       { ver: 'v5 · fix 5.5', summary: 'Marca oficial ARDEVA FINANZAS con tipografía Orbitron, splash cinematográfico y selector de 3 niveles de animación.' },
       { ver: 'v5 · fix 5.4', summary: 'Cortinillas de pestaña pausadas (~1000-1150ms) y pulido final de animaciones cinematográficas.' },

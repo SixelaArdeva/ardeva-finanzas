@@ -319,7 +319,7 @@
         sceneHtml = `
           <div class="ardeva-scene" style="position:absolute;inset:0;">
             <div class="scene-wheel-wrap" style="perspective:700px;">
-              <div class="scene-wheel" style="width:140px;height:140px;border-radius:50%;background:conic-gradient(#10b981 0 33%,#f59e0b 33% 55%,#3b82f6 55% 78%,#8b5cf6 78% 100%);box-shadow:0 12px 48px rgba(16,185,129,0.3);"></div>
+              <div class="scene-wheel" style="width:160px;height:160px;border-radius:50%;background:conic-gradient(#10b981 0 33%,#f59e0b 33% 55%,#3b82f6 55% 78%,#8b5cf6 78% 100%);box-shadow:0 16px 64px rgba(16,185,129,0.4);border:6px solid rgba(255,255,255,0.15);"></div>
             </div>
           </div>`;
       } else if (nextTab === 'presupuesto') {

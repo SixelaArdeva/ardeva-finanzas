@@ -1006,3 +1006,213 @@ button:active:not(:disabled) {
 body.reduced-motion .scene-card-debt .scene-crack-line, body.reduced-motion .scene-card-debt,
 body.reduced-motion .ardeva-scene-cuentas .scene-wipe, body.reduced-motion .scene-target,
 body.reduced-motion .scene-dart, body.reduced-motion .scene-ripple { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+
+/* ===== ARDEVA · C3 — Dona secuencial cinematográfica y morphing real ===== */
+
+/* Base track del donut */
+.donut-base-track {
+  opacity: 0.6;
+  transition: opacity 400ms ease;
+}
+
+/* Segmentos donut: estado inicial seguro (nunca invisibles permanentes) */
+.donut-seg {
+  transition: stroke-dasharray 620ms cubic-bezier(0.22,1,0.36,1),
+              stroke-dashoffset 620ms cubic-bezier(0.22,1,0.36,1),
+              stroke-width 220ms ease, opacity 220ms ease, filter 220ms ease;
+}
+.donut-seg:hover {
+  filter: brightness(1.15) saturate(1.1);
+  stroke-width: 26;
+}
+.donut-seg.is-dim { opacity: 0.22; filter: saturate(0.18); }
+.donut-seg.is-active { stroke-width: 30; filter: brightness(1.1) saturate(1.2); }
+svg.has-donut-focus .donut-seg:not(.is-active):not(.is-dim) { opacity: 0.22; filter: saturate(0.18); }
+
+/* Leyenda sincronizada */
+.donut-legend-row {
+  opacity: 0;
+  transform: translateX(-12px);
+  transition: opacity 300ms ease, transform 300ms cubic-bezier(0.22,1,0.36,1),
+              background-color 150ms ease;
+}
+.donut-legend-row.leg-in { opacity: 1; transform: translateX(0); }
+.donut-legend-row.is-dim { opacity: 0.3; filter: saturate(0.3); }
+.donut-legend-row.is-active { background-color: rgba(127,127,127,0.12); }
+
+/* Panel de foco segregado */
+.cat-focus-panel {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 500ms cubic-bezier(0.22,1,0.36,1), opacity 350ms ease, margin-top 400ms ease;
+  margin-top: 0;
+}
+.cat-focus-panel.open {
+  max-height: 400px;
+  opacity: 1;
+  margin-top: 16px;
+}
+.cat-focus-panel .panel-inner {
+  transform: translateY(12px);
+  transition: transform 400ms cubic-bezier(0.22,1,0.36,1);
+}
+.cat-focus-panel.open .panel-inner { transform: translateY(0); }
+
+/* Filas del panel de foco */
+.cat-focus-panel .space-y-1\.5 > div {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 250ms ease, transform 250ms cubic-bezier(0.22,1,0.36,1);
+}
+.cat-focus-panel.open .space-y-1\.5 > div {
+  opacity: 1;
+  transform: translateY(0);
+}
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(1) { transition-delay: 100ms; }
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(2) { transition-delay: 150ms; }
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(3) { transition-delay: 200ms; }
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(4) { transition-delay: 250ms; }
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(5) { transition-delay: 300ms; }
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(6) { transition-delay: 350ms; }
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(7) { transition-delay: 400ms; }
+.cat-focus-panel.open .space-y-1\.5 > div:nth-child(8) { transition-delay: 450ms; }
+
+/* Morph clone */
+#ardeva-chart-morph {
+  position: fixed;
+  z-index: 9990;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+#ardeva-chart-morph.morph-out {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+/* Entrada de gráficas nuevas */
+.chart-enter .chart-bar-rect {
+  animation: ardevaBarGrowM4 480ms cubic-bezier(0.22,1,0.36,1) both;
+  animation-delay: calc(var(--bar-i,0) * 40ms);
+}
+@keyframes ardevaBarGrowM4 {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.chart-enter .chart-line-poly {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: ardevaLineDrawM4 600ms cubic-bezier(0.22,1,0.36,1) both;
+}
+@keyframes ardevaLineDrawM4 { to { stroke-dashoffset: 0; } }
+.chart-enter .chart-line-dot {
+  animation: ardevaPointPopM4 300ms cubic-bezier(0.34,1.56,0.64,1) both;
+  animation-delay: calc(500ms + var(--dot-i,0) * 45ms);
+}
+@keyframes ardevaPointPopM4 {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+/* Barras hover */
+[data-chart-svg] .chart-bar-rect:hover,
+[data-chart-svg] .chart-bar-rect.tip-hot {
+  transform: scaleY(1.06);
+  filter: brightness(1.18);
+}
+/* Puntos de línea hover */
+[data-chart-svg] .chart-line-dot {
+  transform-origin: center;
+  transition: transform 180ms cubic-bezier(0.34,1.56,0.64,1), opacity 180ms ease;
+}
+[data-chart-svg] .chart-line-dot:hover,
+[data-chart-svg] .chart-line-dot.tip-hot {
+  transform: scale(1.7);
+}
+[data-chart-svg] .chart-line-dot.tip-hot::after {
+  content: '';
+  position: absolute; inset: -7px; border-radius: 50%;
+  border: 2px solid currentColor; opacity: 0.5;
+  animation: ardevaHalo 600ms ease-out infinite;
+}
+@keyframes ardevaHalo {
+  from { transform: scale(0.6); opacity: 0.6; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
+/* Tooltip */
+#ardeva-chart-tooltip {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  background: rgba(15,23,42,0.92);
+  color: #f8fafc;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22,1,0.36,1);
+  max-width: 260px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+}
+#ardeva-chart-tooltip.tip-on {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+#ardeva-chart-tooltip::after {
+  content: '';
+  position: absolute;
+  bottom: -4px; left: 50%;
+  width: 8px; height: 8px;
+  background: rgba(15,23,42,0.92);
+  transform: translateX(-50%) rotate(45deg);
+}
+.dark #ardeva-chart-tooltip {
+  background: rgba(241,245,249,0.95);
+  color: #0f172a;
+}
+.dark #ardeva-chart-tooltip::after {
+  background: rgba(241,245,249,0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donut-seg, .donut-legend-row, .cat-focus-panel, .cat-focus-panel .panel-inner,
+  .cat-focus-panel .space-y-1\.5 > div, #ardeva-chart-morph,
+  .chart-enter .chart-bar-rect, .chart-enter .chart-line-poly, .chart-enter .chart-line-dot {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+body.reduced-motion .donut-seg, body.reduced-motion .donut-legend-row,
+body.reduced-motion .cat-focus-panel, body.reduced-motion .cat-focus-panel .panel-inner,
+body.reduced-motion .cat-focus-panel .space-y-1\.5 > div, body.reduced-motion #ardeva-chart-morph,
+body.reduced-motion .chart-enter .chart-bar-rect, body.reduced-motion .chart-enter .chart-line-poly,
+body.reduced-motion .chart-enter .chart-line-dot {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Resumen: rueda que gira y se desliza al gráfico */
+.ardeva-scene .scene-wheel {
+  animation: ardevaWheelCine 900ms cubic-bezier(0.22,1,0.36,1) both,
+             ardevaWheelGlide 650ms cubic-bezier(0.22,1,0.36,1) 900ms both,
+             ardevaWheelFade 350ms ease-in 1550ms both;
+}
+@keyframes ardevaWheelCine {
+  0% { transform: rotate(0) scale(0.8); opacity: 0; }
+  100% { transform: rotate(360deg) scale(1); opacity: 1; }
+}
+@keyframes ardevaWheelGlide {
+  0% { transform: translate(0,0) scale(1); }
+  100% { transform: translate(0, 80px) scale(0.6); }
+}
+@keyframes ardevaWheelFade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
