@@ -289,6 +289,46 @@
   }
 
   // ------------------------------------------------------------------
+  // C5: goal entrances — barras de meta + card recién creada (V6.5)
+  // ------------------------------------------------------------------
+  function goalEntrances(root) {
+    const scale = getTimeScale();
+    if (scale === 0 || reduced()) return;
+    const scope = root || document;
+
+    // Barras de progreso: llenado suave 0% → % real
+    scope.querySelectorAll('[data-goal-bar]').forEach(el => {
+      if (el.dataset.goalSeen) return;
+      el.dataset.goalSeen = '1';
+      const raw = String(el.dataset.goalPct || el.style.width || '0').trim();
+      const targetW = raw.endsWith('%') ? raw : raw + '%';
+      el.style.width = '0%';
+      el.style.transition = `width ${900 * scale}ms cubic-bezier(0.22,1,0.36,1)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.width = targetW;
+        setTimeout(() => { el.style.transition = ''; el.style.width = targetW; }, 900 * scale + 80);
+      }));
+    });
+
+    // Meta recién creada: entrada translateY+scale + rim glow esmeralda suave
+    const hl = window.ARDEVA_MOTION && window.ARDEVA_MOTION.highlightGoalId;
+    if (hl) {
+      window.ARDEVA_MOTION.highlightGoalId = null;
+      const card = scope.querySelector(`[data-goal-card="${CSS.escape(hl)}"]`);
+      if (card) {
+        card.style.transition = `transform ${900 * scale}ms cubic-bezier(0.22,1,0.36,1), box-shadow ${900 * scale}ms ease`;
+        card.style.transform = 'translateY(14px) scale(0.98)';
+        card.style.boxShadow = '0 0 0 2px rgba(16,185,129,0.55), 0 14px 34px rgba(16,185,129,0.20)';
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          card.style.transform = 'translateY(0) scale(1)';
+          card.style.boxShadow = '0 0 0 2px rgba(16,185,129,0.35), 0 8px 22px rgba(16,185,129,0.12)';
+          setTimeout(() => { card.style.transition = ''; card.style.transform = ''; card.style.boxShadow = ''; }, 900 * scale + 120);
+        }));
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
   // API: window.ARDEVA_MOTION
   // ------------------------------------------------------------------
   window.ARDEVA_MOTION = {
@@ -298,6 +338,8 @@
     textSweep,
     chartEntrances,
     rowSweep,
+    goalEntrances,
+    highlightGoalId: null,
     // (reservado para futuras extensiones)
     // M6: escaneo al abrir review
     animateImportReview() {

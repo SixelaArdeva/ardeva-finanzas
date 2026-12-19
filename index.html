@@ -62,7 +62,7 @@
     <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-paper-50 dark:bg-obsidian-900 border-r border-paper-300/70 dark:border-slate-800/80 px-4 py-6 z-30">
       <!-- Logotipo de Marca Propia -->
       <div class="flex items-center gap-3 px-2 mb-8">
-        <div id="sidebar-brand-mark" class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <div id="sidebar-brand-mark" class="w-10 h-10 rounded-2xl shrink-0">
           <!-- Emblema Λ futurista -->
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3L3 20h18L12 3z" />
@@ -109,7 +109,7 @@
         <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <!-- Marca en móvil / Título de sección en escritorio -->
           <div class="flex items-center gap-2.5 min-w-0">
-            <div id="mobile-brand-mark" class="lg:hidden w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <div id="mobile-brand-mark" class="lg:hidden w-9 h-9 rounded-xl shrink-0">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3L3 20h18L12 3z" />
                 <path d="M8.5 14h7" />
@@ -425,6 +425,28 @@
         if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(1).replace('.0', '')}M`;
         if (Math.abs(n) >= 1000) return `$${Math.round(n / 1000)}k`;
         return `$${n}`;
+      }
+
+      // ------------------------------------------------------------------
+      // V6.5 · Inputs CLP: parse tolerante (1.500.000 / $1.500.000 / 1500000)
+      // ------------------------------------------------------------------
+      function parseCLPInput(val, allowNegative = false) {
+        if (val === null || val === undefined) return 0;
+        if (typeof val === 'number') return Math.round(val);
+        let s = String(val).trim();
+        if (!s) return 0;
+        let neg = false;
+        if (s.startsWith('-')) { neg = true; s = s.slice(1); }
+        s = s.replace(/[^\d]/g, '');
+        if (!s) return 0;
+        const n = parseInt(s, 10);
+        const out = isFinite(n) ? n : 0;
+        return neg && allowNegative ? -out : out;
+      }
+      function formatCLPInputValue(num) {
+        const n = Math.round(Number(num) || 0);
+        const digits = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return (n < 0 ? '-' : '') + digits;
       }
 
       function formatFriendlyDay(ymd) {
@@ -759,16 +781,18 @@
         }
         if (sbSub) sbSub.textContent = brandSub;
 
-        // Icono prisma oficial unificado en sidebar y mobile
-        const iconHtml = `<span class="block w-full h-full">${getArdevaIconSVG('fill')}</span>`;
+        // Icono prisma oficial unificado en sidebar y mobile.
+        // V6.5: cada mark recibe SU PROPIO SVG — si se reutiliza el mismo HTML, los ids de <defs> colisionan
+        // y el navegador no resuelve url(#...) en el SVG visible (icono roto en móvil).
         const sbMark = document.getElementById('sidebar-brand-mark');
         const mbMark = document.getElementById('mobile-brand-mark');
-        if (sbMark) sbMark.innerHTML = iconHtml;
-        if (mbMark) mbMark.innerHTML = iconHtml;
+        if (sbMark) sbMark.innerHTML = `<span class="block w-full h-full">${getArdevaIconSVG('fill')}</span>`;
+        if (mbMark) mbMark.innerHTML = `<span class="block w-full h-full">${getArdevaIconSVG('fill')}</span>`;
 
         // Aplicar color de acento en logos y botones primarios fijos
         const allAccentBgClasses = Object.values(ACCENTS).flatMap(a => [...a.bg.split(' '), ...a.bgHover.split(' '), ...(a.invertBtnText || 'text-white').split(' ')]);
-        ['sidebar-brand-mark', 'mobile-brand-mark', 'sidebar-add-btn', 'fab-add-tx'].forEach(id => {
+        // V6.5: los brand marks NO reciben fondo de acento — el squircle obsidian-glass del propio SVG es la insignia
+        ['sidebar-add-btn', 'fab-add-tx'].forEach(id => {
           const el = document.getElementById(id);
           if (!el) return;
           el.classList.remove(...new Set(allAccentBgClasses));
@@ -3325,7 +3349,7 @@
               const current = Math.max(0, Number(g.currentAmount) || 0);
               const pct = Math.min(100, Math.round((current / target) * 100));
               return `
-                <div class="p-4 space-y-2.5">
+                <div class="p-4 space-y-2.5" data-goal-card="${g.id}">
                   <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <span class="text-2xl">${esc(g.icon || '🎯')}</span>
@@ -3344,7 +3368,7 @@
                     <span class="${accent.text}">${pct}%</span>
                   </div>
                   <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-800 overflow-hidden">
-                    <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${accent.hex}"></div>
+                    <div class="h-full rounded-full transition-all" data-goal-bar data-goal-pct="${pct}" style="width:${pct}%; background:${accent.hex}"></div>
                   </div>
                 </div>
               `;
@@ -3832,7 +3856,7 @@
           </div>` : ''}
           <div class="mt-4">
             <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="mc-carry-amount">Saldo inicial para ${nextLabel} (CLP)</label>
-            <input id="mc-carry-amount" type="number" min="0" step="1000" value="${suggestedCarry}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
+            <input id="mc-carry-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(suggestedCarry)}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
             <div class="mt-1 text-[11px] text-paper-400 dark:text-slate-500">Puedes ajustarlo: traspasa todo, una parte, o $0 si prefieres partir el mes siguiente en blanco.</div>
           </div>
           <div class="flex justify-end gap-2 pt-4">
@@ -3845,7 +3869,7 @@
       function applyMonthClose(btn) {
         const nextYM = btn && btn.dataset ? btn.dataset.nextYm : '';
         if (!nextYM) return;
-        const val = Math.max(0, Math.round(Number(document.getElementById('mc-carry-amount')?.value) || 0));
+        const val = Math.max(0, parseCLPInput(document.getElementById('mc-carry-amount')?.value));
         if (!db.monthStartingBalances) db.monthStartingBalances = {};
         db.monthStartingBalances[nextYM] = val;
         const parts = nextYM.split('-').map(Number);
@@ -3878,6 +3902,10 @@
           window.ARDEVA_MOTION.textSweep(main);
           window.ARDEVA_MOTION.chartEntrances(main);
           window.ARDEVA_MOTION.rowSweep(main);
+        }
+        // V6.5: llenado de barras de meta + entrada suave de meta recién creada
+        if (window.ARDEVA_MOTION && ui.activeTab === 'metas') {
+          window.ARDEVA_MOTION.goalEntrances(main);
         }
       }
 
@@ -4280,7 +4308,7 @@
           <form id="start-balance-form" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="start-balance-input">Monto inicial del mes (CLP)</label>
-              <input id="start-balance-input" type="number" inputmode="numeric" min="0" step="1" value="${curVal}" placeholder="Ej. 80000" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums focus:outline-none focus:ring-2 ${accent.ring}" />
+              <input id="start-balance-input" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(curVal)}" placeholder="Ej. 80.000" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums focus:outline-none focus:ring-2 ${accent.ring}" />
               <div class="mt-2 flex flex-wrap gap-1.5">
                 <button type="button" data-set-start-val="0" class="px-2.5 py-1 rounded-xl bg-paper-200/80 dark:bg-obsidian-800 text-[11px] font-bold">$0</button>
                 ${[20000, 50000, 100000, 200000].map(v => `
@@ -4358,7 +4386,7 @@
 
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="tx-amount">Monto (CLP)</label>
-              <input id="tx-amount" type="number" inputmode="numeric" min="1" step="1" required value="${amountVal}" placeholder="Ej. 12500" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums focus:outline-none focus:ring-2 ${accent.ring}" />
+              <input id="tx-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${amountVal === '' || amountVal == null ? '' : formatCLPInputValue(amountVal)}" placeholder="Ej. 12.500" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums focus:outline-none focus:ring-2 ${accent.ring}" />
               <div class="mt-2 flex flex-wrap gap-1.5">
                 ${[1000, 2000, 5000, 10000, 20000, 50000].map(q => `
                   <button type="button" data-add-quick="${q}" class="px-2.5 py-1 rounded-xl bg-paper-200/80 dark:bg-obsidian-800 hover:bg-paper-200 dark:hover:bg-obsidian-700 text-[11px] font-bold text-paper-700 dark:text-slate-300">+${formatCLP(q)}</button>
@@ -4481,11 +4509,11 @@
           <form id="budget-settings-form" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="bs-income">Ingreso estimado mensual (CLP)</label>
-              <input id="bs-income" type="number" min="0" step="1000" value="${Number(db.settings.estimatedIncome) || 0}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xl font-extrabold tabular-nums" />
+              <input id="bs-income" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(Number(db.settings.estimatedIncome) || 0)}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xl font-extrabold tabular-nums" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="bs-savings">Meta de ahorro mensual (CLP)</label>
-              <input id="bs-savings" type="number" min="0" step="1000" value="${Number(db.settings.savingsGoal) || 0}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xl font-extrabold tabular-nums" />
+              <input id="bs-savings" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(Number(db.settings.savingsGoal) || 0)}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xl font-extrabold tabular-nums" />
             </div>
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
@@ -4511,7 +4539,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cat-limit-input">Tope mensual (CLP · 0 = sin tope)</label>
-              <input id="cat-limit-input" type="number" min="0" step="1000" value="${Number(cat.budgetLimit) || 0}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xl font-extrabold tabular-nums" />
+              <input id="cat-limit-input" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(Number(cat.budgetLimit) || 0)}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xl font-extrabold tabular-nums" />
             </div>
             <div>
               <span class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1.5">Ícono</span>
@@ -4591,7 +4619,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="nc-limit">Tope mensual opcional (CLP)</label>
-              <input id="nc-limit" type="number" min="0" step="1000" value="0" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+              <input id="nc-limit" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(0)}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
             </div>
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
@@ -4632,19 +4660,19 @@
               </div>
               <div>
                 <label id="acc-balance-label" class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="acc-balance">${isCC ? 'Cupo utilizado actual' : (isDebt ? 'Saldo adeudado' : 'Saldo actual')} (CLP)</label>
-                <input id="acc-balance" type="number" step="1" value="${existing ? Math.abs(Number(existing.balance) || 0) : 0}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
+                <input id="acc-balance" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(existing ? Math.abs(Number(existing.balance) || 0) : 0)}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
               </div>
             </div>
             <div id="acc-credit-fields" class="rounded-2xl bg-rose-600/5 border border-rose-600/15 p-3.5 space-y-3 ${isCC ? '' : 'hidden'}">
               <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">Datos de la tarjeta</div>
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="acc-credit-limit">Cupo total (CLP)</label>
-                <input id="acc-credit-limit" type="number" min="0" step="1000" value="${existing ? Math.max(0, Number(existing.creditLimit) || 0) : 500000}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+                <input id="acc-credit-limit" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(existing ? Math.max(0, Number(existing.creditLimit) || 0) : 500000)}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
               </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="acc-maint-fee">Comisión mantención mensual (CLP)</label>
-                  <input id="acc-maint-fee" type="number" min="0" step="100" value="${existing ? Math.max(0, Number(existing.maintenanceFee) || 0) : 0}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+                  <input id="acc-maint-fee" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(existing ? Math.max(0, Number(existing.maintenanceFee) || 0) : 0)}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="acc-billing-day">Día de corte/pago (1–28)</label>
@@ -4700,7 +4728,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rc-amount">Monto (CLP)</label>
-                <input id="rc-amount" type="number" min="1" step="1000" required value="${existing ? Number(existing.amount) || '' : (prefill?.amount || '')}" placeholder="Ej. 25000" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+                <input id="rc-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${existing ? formatCLPInputValue(Number(existing.amount) || 0) : (prefill?.amount ? formatCLPInputValue(prefill.amount) : '')}" placeholder="Ej. 25.000" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
               </div>
             </div>
             <div>
@@ -4776,7 +4804,7 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cl-collect-amount">Monto (${isBorrowed ? 'que devolviste' : 'que te pagaron'}, CLP)</label>
-                <input id="cl-collect-amount" type="number" min="1" max="${remaining}" step="1000" required value="${remaining}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+                <input id="cl-collect-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${formatCLPInputValue(remaining)}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cl-collect-account">${isBorrowed ? 'Sale de la cuenta' : 'Entró a la cuenta'}</label>
@@ -4813,7 +4841,7 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cp-principal">Monto de la compra (CLP)</label>
-                <input id="cp-principal" type="number" min="1" step="1000" required value="${existing ? Number(existing.principal) || '' : ''}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+                <input id="cp-principal" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${existing ? formatCLPInputValue(Number(existing.principal) || 0) : ''}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cp-installments">N° de cuotas (1–48)</label>
@@ -4840,7 +4868,7 @@
             </div>
             <div id="cp-fixed-wrap" class="hidden">
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="cp-fixed">Cuota fija mensual (CLP)</label>
-              <input id="cp-fixed" type="number" min="1" step="100" value="${existing && existing.interestMode === 'fixed' ? Number(existing.monthlyInstallment) || '' : ''}" placeholder="Ej. 18500" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
+              <input id="cp-fixed" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${existing && existing.interestMode === 'fixed' ? formatCLPInputValue(Number(existing.monthlyInstallment) || 0) : ''}" placeholder="Ej. 18.500" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-bold tabular-nums" />
             </div>
             ${!existing ? `
             <label class="flex items-center gap-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/70 dark:border-slate-700 px-3.5 py-3 cursor-pointer">
@@ -4864,7 +4892,7 @@
         const preview = document.getElementById('cp-preview');
         const updatePreview = () => {
           if (!preview) return;
-          const principal = Number(document.getElementById('cp-principal')?.value) || 0;
+          const principal = parseCLPInput(document.getElementById('cp-principal')?.value);
           const n = Number(document.getElementById('cp-installments')?.value) || 0;
           if (principal <= 0 || n <= 0) {
             preview.textContent = 'Completa el monto y las cuotas para ver la proyección.';
@@ -4875,7 +4903,7 @@
             totalInstallments: n,
             interestMode: modeSel?.value || 'none',
             monthlyRatePct: document.getElementById('cp-rate')?.value,
-            fixedInstallment: document.getElementById('cp-fixed')?.value,
+            fixedInstallment: parseCLPInput(document.getElementById('cp-fixed')?.value),
           });
           preview.textContent = `Cuota estimada: ${formatCLP(calc.monthlyInstallment)}/mes · Total a pagar: ${formatCLP(calc.totalWithInterest)} · Interés extra: ${formatCLP(calc.totalInterestCost)}`;
         };
@@ -4928,7 +4956,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="pc-amount">Monto real que pagaste (total facturado)</label>
-              <input id="pc-amount" type="number" min="1" step="1000" required value="${prefill}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
+              <input id="pc-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${formatCLPInputValue(prefill)}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
             </div>
             <div id="pc-accuracy-box" class="rounded-2xl bg-paper-100/80 dark:bg-obsidian-800/70 border border-paper-300/60 dark:border-slate-800 px-3.5 py-2.5 text-xs font-semibold text-paper-600 dark:text-slate-300"></div>
             <div>
@@ -4955,7 +4983,7 @@
         const box = document.getElementById('pc-accuracy-box');
         const updateAccuracy = () => {
           if (!box) return;
-          const real = Math.max(0, Math.round(Number(amountInput?.value) || 0));
+          const real = Math.max(0, parseCLPInput(amountInput?.value));
           const est = proj.estimatedStatement;
           const diff = real - est;
           const precisionPct = est > 0 ? Math.max(0, Math.round((1 - Math.abs(diff) / est) * 100)) : 100;
@@ -4985,7 +5013,7 @@
           <form id="pay-debt-form" data-debt-id="${debt.id}" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="pd-amount">Monto a abonar (CLP)</label>
-              <input id="pd-amount" type="number" min="1" max="${Math.max(1, Math.abs(debt.balance))}" required value="${Math.min(50000, Math.abs(debt.balance))}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
+              <input id="pd-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${formatCLPInputValue(Math.min(50000, Math.abs(debt.balance)))}" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="pd-from">Pagar desde cuenta</label>
@@ -5022,13 +5050,14 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="goal-target">Monto objetivo (CLP)</label>
-                <input id="goal-target" type="number" min="1" step="1000" required placeholder="Ej. 500000" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
+                <input id="goal-target" type="text" inputmode="numeric" autocomplete="off" data-clp-input required placeholder="Ej. 500.000" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="goal-date">Fecha límite (opcional)</label>
                 <input id="goal-date" type="date" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-medium" />
               </div>
             </div>
+            <div id="goal-pace-hint" class="hidden rounded-xl border px-3 py-2 text-[11px] font-semibold leading-relaxed"></div>
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="goal-note">Nota (opcional)</label>
               <input id="goal-note" type="text" maxlength="80" placeholder="Detalle breve" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm" />
@@ -5039,6 +5068,36 @@
             </div>
           </form>
         `);
+
+        // V6.5 · Preview en vivo: ahorro mensual necesario según fecha límite
+        const targetEl = document.getElementById('goal-target');
+        const dateEl = document.getElementById('goal-date');
+        const hintEl = document.getElementById('goal-pace-hint');
+        const updatePaceHint = () => {
+          if (!hintEl) return;
+          const target = parseCLPInput(targetEl?.value);
+          const dateStr = dateEl?.value || '';
+          const deadline = dateStr ? new Date(dateStr + 'T23:59:59') : null;
+          const now = new Date();
+          if (target > 0 && deadline && deadline > now) {
+            let monthsLeft = (deadline.getFullYear() - now.getFullYear()) * 12 + (deadline.getMonth() - now.getMonth());
+            if (deadline.getDate() > now.getDate()) monthsLeft += 1;
+            monthsLeft = Math.max(1, monthsLeft);
+            const monthly = Math.ceil(target / monthsLeft);
+            hintEl.className = 'rounded-xl border px-3 py-2 text-[11px] font-semibold leading-relaxed bg-emerald-600/10 border-emerald-600/25 text-emerald-800 dark:text-emerald-300';
+            hintEl.textContent = `💡 Para lograrlo a tiempo: aprox. ${formatCLP(monthly)}/mes (${monthsLeft} ${monthsLeft === 1 ? 'mes' : 'meses'})`;
+          } else if (target > 0) {
+            hintEl.className = 'rounded-xl border px-3 py-2 text-[11px] font-semibold leading-relaxed bg-paper-100 dark:bg-obsidian-800/70 border-paper-300/70 dark:border-slate-700 text-paper-500 dark:text-slate-400';
+            hintEl.textContent = 'Puedes ajustar tu meta o agregar fecha límite cuando quieras.';
+          } else {
+            hintEl.className = 'hidden';
+            hintEl.textContent = '';
+          }
+        };
+        targetEl?.addEventListener('input', updatePaceHint);
+        dateEl?.addEventListener('input', updatePaceHint);
+        dateEl?.addEventListener('change', updatePaceHint);
+        updatePaceHint();
       }
 
       // MODAL: Aportar a una meta existente
@@ -5058,7 +5117,7 @@
           <form id="goal-contrib-form" data-goal-id="${goal.id}" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="goal-contrib-amount">Monto a aportar (CLP)</label>
-              <input id="goal-contrib-amount" type="number" min="1" step="1000" required value="${remaining > 0 ? remaining : ''}" placeholder="Ej. 20000" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
+              <input id="goal-contrib-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${remaining > 0 ? formatCLPInputValue(remaining) : ''}" placeholder="Ej. 20.000" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
             </div>
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
@@ -5081,7 +5140,7 @@
           <form id="reset-real-form" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="reset-start-balance">Saldo inicial de ${MONTHS_ES[ui.viewMonth]} (CLP)</label>
-              <input id="reset-start-balance" type="number" min="0" step="1" value="0" placeholder="Ej. 150000" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
+              <input id="reset-start-balance" type="text" inputmode="numeric" autocomplete="off" data-clp-input value="${formatCLPInputValue(0)}" placeholder="Ej. 150.000" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-2xl font-extrabold tabular-nums" />
             </div>
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
@@ -5259,7 +5318,7 @@
       function applyAllBudgetSuggestions() {
         document.querySelectorAll('[data-review-limit]').forEach(input => {
           const sug = ui.budgetReviewSuggestions?.[input.dataset.reviewLimit];
-          if (sug !== undefined) input.value = sug;
+          if (sug !== undefined) input.value = formatCLPInputValue(sug);
         });
         showToast('Sugerencias cargadas en los campos. Revisa y guarda.');
       }
@@ -5314,7 +5373,7 @@
               </div>
               <div class="flex items-center gap-2 shrink-0 flex-wrap">
                 <span class="px-2 py-1 rounded-lg text-[10px] font-bold border ${badge.cls}">${badge.text} · ${esc(r.label)}</span>
-                <input type="number" min="0" step="1000" data-review-limit="${cat.id}" value="${r.limit}" class="w-28 px-2.5 py-1.5 rounded-xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xs font-bold tabular-nums" />
+                <input type="text" inputmode="numeric" autocomplete="off" data-clp-input data-review-limit="${cat.id}" value="${formatCLPInputValue(r.limit)}" class="w-28 px-2.5 py-1.5 rounded-xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-xs font-bold tabular-nums" />
                 <button type="button" data-apply-suggested="${cat.id}|${r.suggested}" class="px-2.5 py-1.5 rounded-xl bg-paper-200/80 dark:bg-obsidian-800 hover:bg-paper-200 dark:hover:bg-obsidian-700 text-[11px] font-bold transition whitespace-nowrap">Usar sugerido (${formatCLP(r.suggested)})</button>
               </div>
             </div>
@@ -5379,7 +5438,7 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rec-amount">Monto (CLP)</label>
-                <input id="rec-amount" type="number" min="1" step="1000" required value="${existing ? (Number(existing.amount) || '') : ''}" placeholder="Ej. 18990" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
+                <input id="rec-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${existing ? formatCLPInputValue(Number(existing.amount) || 0) : ''}" placeholder="Ej. 18.990" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="rec-day">Día del mes (1-28)</label>
@@ -6080,7 +6139,7 @@
         if (ds.applySuggested) {
           const [catId, sug] = String(ds.applySuggested).split('|');
           const input = document.querySelector(`[data-review-limit="${catId}"]`);
-          if (input) { input.value = sug; input.focus(); }
+          if (input) { input.value = formatCLPInputValue(sug); input.focus(); }
           return;
         }
         if (ds.addCreditPlan) { openCreditPlanModal(ds.addCreditPlan); return; }
@@ -6139,12 +6198,12 @@
         }
         if (ds.setStartVal) {
           const input = document.getElementById('start-balance-input');
-          if (input) input.value = ds.setStartVal;
+          if (input) input.value = formatCLPInputValue(ds.setStartVal);
           return;
         }
         if (ds.addQuick) {
           const input = document.getElementById('tx-amount');
-          if (input) input.value = (Number(input.value) || 0) + Number(ds.addQuick);
+          if (input) input.value = formatCLPInputValue(parseCLPInput(input.value) + Number(ds.addQuick));
           return;
         }
         if (ds.switchTxType) {
@@ -6152,7 +6211,7 @@
           const txId = form ? (form.dataset.txId || null) : null;
           const draft = {
             type: ds.switchTxType,
-            amount: Number(document.getElementById('tx-amount')?.value) || '',
+            amount: parseCLPInput(document.getElementById('tx-amount')?.value),
             title: document.getElementById('tx-title')?.value || '',
             note: document.getElementById('tx-note')?.value || '',
             purpose: document.getElementById('tx-purpose')?.value || '',
@@ -6422,6 +6481,28 @@
       });
 
       // -----------------------------------------------------------------------
+      // 12b. INPUT CLP EN VIVO (V6.5): formato 1.500.000 con puntos, caret estable
+      // -----------------------------------------------------------------------
+      document.addEventListener('input', (e) => {
+        const el = e.target;
+        if (!el || !el.hasAttribute || !el.hasAttribute('data-clp-input')) return;
+        const raw = el.value;
+        if (!/\d/.test(raw)) { el.value = ''; return; } // borrado total → queda vacío
+        const caret = el.selectionStart;
+        const digitsBefore = (raw.slice(0, caret == null ? raw.length : caret).match(/\d/g) || []).length;
+        const formatted = formatCLPInputValue(parseCLPInput(raw));
+        if (el.value === formatted) return;
+        el.value = formatted;
+        // Restaurar caret tras la misma cantidad de dígitos
+        let count = 0, pos = 0;
+        while (pos < formatted.length && count < digitsBefore) {
+          if (/\d/.test(formatted[pos])) count++;
+          pos++;
+        }
+        try { el.setSelectionRange(pos, pos); } catch (err) { /* input no seleccionable */ }
+      });
+
+      // -----------------------------------------------------------------------
       // 13. LISTENER submit DELEGADO (TODOS LOS FORMULARIOS)
       // -----------------------------------------------------------------------
       document.addEventListener('submit', (e) => {
@@ -6430,7 +6511,12 @@
         e.preventDefault();
 
         const val = (id) => document.getElementById(id)?.value ?? '';
-        const num = (id) => Math.round(Number(val(id)) || 0);
+        // V6.5: inputs data-clp-input se parsean tolerando formato 1.500.000 / $1.500.000
+        const num = (id) => {
+          const el = document.getElementById(id);
+          if (el && el.hasAttribute && el.hasAttribute('data-clp-input')) return parseCLPInput(el.value);
+          return Math.round(Number(val(id)) || 0);
+        };
 
         switch (form.id) {
           // --- Saldo inicial del mes ---
@@ -6632,7 +6718,7 @@
             const curYM = getMonthKey(ui.viewYear, ui.viewMonth);
             form.querySelectorAll('[data-review-limit]').forEach(input => {
               const cat = db.categories.find(c => c.id === input.dataset.reviewLimit);
-              if (cat) cat.budgetLimit = Math.max(0, Math.round(Number(input.value) || 0));
+              if (cat) cat.budgetLimit = Math.max(0, parseCLPInput(input.value));
             });
             db.settings.budgetReviewedMonths = db.settings.budgetReviewedMonths || {};
             db.settings.budgetReviewedMonths[curYM] = true;
@@ -6649,10 +6735,10 @@
             const name = val('acc-name').trim();
             const type = val('acc-type') || 'debit';
             if (!name) { showToast('Escribe un nombre para la cuenta.', 'error'); return; }
-            const balanceInput = Math.round(Number(val('acc-balance')) || 0);
+            const balanceInput = parseCLPInput(val('acc-balance'));
             const balance = (type === 'debt' || type === 'credit_card') ? Math.abs(balanceInput) : balanceInput;
-            const ccLimit = Math.max(0, Math.round(Number(val('acc-credit-limit')) || 0));
-            const maintFee = Math.max(0, Math.round(Number(val('acc-maint-fee')) || 0));
+            const ccLimit = Math.max(0, parseCLPInput(val('acc-credit-limit')));
+            const maintFee = Math.max(0, parseCLPInput(val('acc-maint-fee')));
             const billDay = Math.min(28, Math.max(1, Math.round(Number(val('acc-billing-day')) || 1)));
             const existing = accId ? db.accounts.find(a => a.id === accId) : null;
             if (existing) {
@@ -6716,7 +6802,7 @@
             const cardId = form.dataset.cardId || '';
             const card = db.accounts.find(a => a.id === cardId);
             const fromAcc = db.accounts.find(a => a.id === val('pc-from'));
-            const realAmount = Math.max(0, Math.round(Number(val('pc-amount')) || 0));
+            const realAmount = Math.max(0, parseCLPInput(val('pc-amount')));
             const projEst = Math.max(0, Math.round(Number(form.dataset.projEstimated) || 0));
             if (!card || !fromAcc || !isLiquidAccount(fromAcc) || realAmount <= 0) {
               showToast('Completa un monto válido y una cuenta de pago.', 'error');
@@ -6771,7 +6857,7 @@
             const recId = form.dataset.recId || '';
             const person = val('rc-person').trim();
             const title = val('rc-title').trim();
-            const amount = Math.max(0, Math.round(Number(val('rc-amount')) || 0));
+            const amount = Math.max(0, parseCLPInput(val('rc-amount')));
             const dateYMD = val('rc-date') || toYMD(new Date());
             const note = val('rc-note').trim();
             if (!person || amount <= 0) {
@@ -6846,7 +6932,7 @@
             }
             const isBorrowed = rec.direction === 'borrowed';
             const remaining = Math.max(0, (Number(rec.amount) || 0) - (Number(rec.paidAmount) || 0));
-            const collectAmt = Math.min(remaining, Math.max(0, Math.round(Number(val('cl-collect-amount')) || 0)));
+            const collectAmt = Math.min(remaining, Math.max(0, parseCLPInput(val('cl-collect-amount'))));
             if (collectAmt <= 0) {
               showToast('Indica un monto mayor a $0.', 'error');
               return;
@@ -6927,7 +7013,7 @@
               totalInstallments: n,
               interestMode,
               monthlyRatePct: val('cp-rate'),
-              fixedInstallment: val('cp-fixed'),
+              fixedInstallment: parseCLPInput(val('cp-fixed')),
             });
             const existing = planId ? (db.creditPlans || []).find(p => p.id === planId) : null;
             if (existing) {
@@ -7017,8 +7103,9 @@
               showToast('Completa el nombre y el monto objetivo de la meta.', 'error');
               return;
             }
+            const gid = uid('goal');
             db.goals.push({
-              id: uid('goal'),
+              id: gid,
               name,
               icon: '🎯',
               targetAmount: target,
@@ -7027,6 +7114,7 @@
               note: val('goal-note').trim(),
             });
             saveDB();
+            if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.highlightGoalId = gid;
             renderApp();
             closeModal();
             showToast(`Meta "${name}" creada.`);
