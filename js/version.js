@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 6,
-    fix: 8,
-    tag: 'v6 · fix 6.8',
-    shortTag: 'v6.8',
+    fix: 9,
+    tag: 'v6 · fix 6.9',
+    shortTag: 'v6.9',
     updatedAt: '19 dic 2026',
     changelog: [
+      { ver: 'v6 · fix 6.9', summary: 'Presupuesto en 4 etapas físicas: ola calma <80%, presión ámbar 80-94%, vibración y fracturas 95-99%, y al 100%+ explosión con onda de choque radial y toda la página tiñéndose de rojo elegante en modo claro y oscuro.' },
       { ver: 'v6 · fix 6.8', summary: 'Retiro de ahorro 🏦 sincronizado en Nuevo movimiento e Importar Cartola (descuenta del Fondo de Ahorro y revierte limpio), atajo Saqué del ahorro, pills Del ahorro/Desde ahorro y cobertura de metas contra el ahorro real con % cubierto y ritmo mensual recalculado.' },
       { ver: 'v6 · fix 6.7', summary: 'Match 1-clic por monto exacto en Nuevo movimiento e Importar Cartola (Devolver/Cobrar justo esta), fix extracción de nombres desde cartolas bancarias, auto-modo Abono en préstamos y botón Cruzar pendientes para compensar deudas mutuas.' },
       { ver: 'v6 · fix 6.6', summary: 'Sincronización bidireccional ingreso/gasto ↔ préstamos sin duplicar movimientos ni saldos, conversión a regalo (🎁), Balance Real coherente con préstamos por devolver/por cobrar, categorías Préstamo recibido y Regalo/Aporte y soporte en importador de cartola.' },

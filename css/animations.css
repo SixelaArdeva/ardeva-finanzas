@@ -500,7 +500,164 @@ body.reduced-motion .imp-kpi-pop { animation-duration: 0.01ms !important; }
 body.reduced-motion .wave-front, body.reduced-motion .wave-back, body.reduced-motion .budget-liquid,
 body.reduced-motion .budget-limit-sphere .budget-sphere-svg, body.reduced-motion .budget-cracks,
 body.reduced-motion .budget-exploded-sphere .budget-sphere-svg, body.reduced-motion .budget-over-pulse,
-body.reduced-motion .ardeva-heartbeat-text { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+body.reduced-motion .ardeva-heartbeat-text,
+body.reduced-motion .budget-almost-sphere .budget-sphere-svg,
+body.reduced-motion .budget-almost-sphere .budget-bezel-ring,
+body.reduced-motion .budget-cracking-sphere .budget-sphere-svg,
+body.reduced-motion .budget-cracking-sphere .budget-cracks,
+body.reduced-motion .budget-cracking-sphere .budget-rim-sparks circle { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+
+/* ===== ARDEVA · V6.9 — Presupuesto en 4 etapas físicas ===== */
+
+/* Etapa 2 · almost (80–94%): ola más viva, brasa ámbar-coral, respiración del aro */
+.budget-almost-sphere .wave-front { animation-duration: 5.2s; }
+.budget-almost-sphere .wave-back { animation-duration: 7.2s; }
+.budget-almost-sphere .budget-sphere-svg {
+  filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.4));
+}
+.budget-almost-sphere .budget-bezel-ring {
+  animation: ardevaBreathRing 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes ardevaBreathRing {
+  0%, 100% { opacity: 0.16; }
+  50% { opacity: 0.5; }
+}
+.budget-almost-sphere .budget-stress-lines {
+  animation: ardevaCrackFlickerSatisf 2.4s ease-in-out infinite;
+}
+
+/* Etapa 3 · cracking (95–99%): vibración continua de alta presión + fracturas visibles */
+.budget-cracking-sphere .wave-front { animation-duration: 3.4s; }
+.budget-cracking-sphere .wave-back { animation-duration: 4.4s; }
+.budget-cracking-sphere .budget-sphere-svg {
+  animation: ardevaPressureShake 800ms ease-in-out infinite;
+  transform-origin: center;
+  filter: drop-shadow(0 0 18px rgba(239, 68, 68, 0.5));
+}
+.budget-cracking-sphere .budget-cracks {
+  opacity: 0.78;
+  animation: ardevaCrackFlickerSatisf 0.9s ease-in-out infinite;
+}
+.budget-cracking-sphere .budget-rim-sparks circle {
+  animation: ardevaSparkFlicker 0.7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.budget-cracking-sphere .budget-rim-sparks circle:nth-child(2n) { animation-delay: 180ms; }
+.budget-cracking-sphere .budget-rim-sparks circle:nth-child(3n) { animation-delay: 340ms; }
+.budget-cracking-sphere .budget-rim-sparks circle:nth-child(4n) { animation-delay: 90ms; }
+@keyframes ardevaSparkFlicker {
+  0%, 100% { opacity: 0.25; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.3); }
+}
+/* Borde de la tarjeta del tanque en estado crítico */
+section.budget-stage-cracking {
+  border-color: rgba(225, 29, 72, 0.4) !important;
+  box-shadow: 0 0 0 1px rgba(225, 29, 72, 0.14), 0 8px 30px -12px rgba(225, 29, 72, 0.35) !important;
+}
+section.budget-stage-almost {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.12), 0 8px 30px -14px rgba(245, 158, 11, 0.3) !important;
+}
+
+/* Etapa 4 · exploded (>=100%): onda más viva dentro del vidrio roto (cero corte lateral) */
+.budget-exploded-sphere .wave-front { animation-duration: 4.8s; }
+.budget-exploded-sphere .wave-back { animation-duration: 6.6s; }
+
+/* Onda de choque radial al entrar a Presupuesto reventado */
+#ardeva-red-spread {
+  position: fixed;
+  left: var(--rs-x, 50vw);
+  top: var(--rs-y, 50vh);
+  width: 72vmax;
+  height: 72vmax;
+  margin: -36vmax 0 0 -36vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 40;
+  background: radial-gradient(circle, rgba(225, 29, 72, 0.5) 0%, rgba(190, 18, 60, 0.26) 42%, rgba(190, 18, 60, 0) 70%);
+  animation: ardevaRedSpread var(--rs-dur, 850ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ardevaRedSpread {
+  from { transform: scale(0); opacity: 0.95; }
+  to { transform: scale(2.8); opacity: 0; }
+}
+
+/* ===== ARDEVA · V6.9 — Paleta roja full-page coherente (claro y oscuro) ===== */
+body.ardeva-budget-exploded {
+  background-color: #F7EAEA !important;
+  background-image: radial-gradient(120% 80% at 50% -10%, rgba(190, 18, 60, 0.08), rgba(190, 18, 60, 0) 60%) !important;
+}
+body.ardeva-budget-exploded #app-shell { background: transparent; }
+body.ardeva-budget-exploded aside,
+body.ardeva-budget-exploded header,
+body.ardeva-budget-exploded #mobile-nav {
+  background-color: #FBF2F2 !important;
+  border-color: rgba(190, 18, 60, 0.22) !important;
+}
+body.ardeva-budget-exploded #main-content section,
+body.ardeva-budget-exploded #main-content > div,
+body.ardeva-budget-exploded #main-content .rounded-3xl,
+body.ardeva-budget-exploded #main-content .rounded-2xl {
+  background-color: #FDF7F7 !important;
+  border-color: rgba(190, 18, 60, 0.26) !important;
+}
+body.ardeva-budget-exploded .text-paper-900,
+body.ardeva-budget-exploded .text-paper-700 { color: #24191B !important; }
+body.ardeva-budget-exploded .text-paper-500,
+body.ardeva-budget-exploded .text-paper-400 { color: #7a5f62 !important; }
+body.ardeva-budget-exploded [class*="text-emerald"],
+body.ardeva-budget-exploded [class*="text-blue"],
+body.ardeva-budget-exploded [class*="text-amber"] { color: #be123c !important; }
+body.ardeva-budget-exploded [class*="bg-emerald"],
+body.ardeva-budget-exploded [class*="bg-blue"],
+body.ardeva-budget-exploded [class*="bg-amber"] { background-color: rgba(190, 18, 60, 0.08) !important; }
+body.ardeva-budget-exploded [class*="border-emerald"],
+body.ardeva-budget-exploded [class*="border-blue"],
+body.ardeva-budget-exploded [class*="border-amber"] { border-color: rgba(190, 18, 60, 0.22) !important; }
+
+html.dark body.ardeva-budget-exploded {
+  background-color: #12070B !important;
+  background-image: radial-gradient(120% 80% at 50% -10%, rgba(159, 18, 57, 0.22), rgba(159, 18, 57, 0) 60%) !important;
+}
+html.dark body.ardeva-budget-exploded aside,
+html.dark body.ardeva-budget-exploded header,
+html.dark body.ardeva-budget-exploded #mobile-nav {
+  background-color: #17090F !important;
+  border-color: rgba(225, 29, 72, 0.28) !important;
+}
+html.dark body.ardeva-budget-exploded #main-content section,
+html.dark body.ardeva-budget-exploded #main-content > div,
+html.dark body.ardeva-budget-exploded #main-content .rounded-3xl,
+html.dark body.ardeva-budget-exploded #main-content .rounded-2xl {
+  background-color: #1C0D13 !important;
+  border-color: rgba(225, 29, 72, 0.36) !important;
+}
+html.dark body.ardeva-budget-exploded .text-paper-900,
+html.dark body.ardeva-budget-exploded .text-white { color: #f5e8ea !important; }
+html.dark body.ardeva-budget-exploded .text-paper-700,
+html.dark body.ardeva-budget-exploded .text-paper-500,
+html.dark body.ardeva-budget-exploded .text-paper-400 { color: #c99aa4 !important; }
+html.dark body.ardeva-budget-exploded [class*="text-emerald"],
+html.dark body.ardeva-budget-exploded [class*="text-blue"],
+html.dark body.ardeva-budget-exploded [class*="text-amber"] { color: #fb7185 !important; }
+html.dark body.ardeva-budget-exploded [class*="bg-emerald"],
+html.dark body.ardeva-budget-exploded [class*="bg-blue"],
+html.dark body.ardeva-budget-exploded [class*="bg-amber"] { background-color: rgba(225, 29, 72, 0.12) !important; }
+html.dark body.ardeva-budget-exploded [class*="border-emerald"],
+html.dark body.ardeva-budget-exploded [class*="border-blue"],
+html.dark body.ardeva-budget-exploded [class*="border-amber"] { border-color: rgba(225, 29, 72, 0.3) !important; }
+
+/* Transición suave de la atmósfera roja (550ms): chrome siempre, tarjetas en ambos estados */
+body, aside, header, #mobile-nav, #main-content section {
+  transition: background-color 550ms ease, border-color 550ms ease, color 550ms ease;
+}
+body.ardeva-budget-exploded #main-content .rounded-3xl,
+body.ardeva-budget-exploded #main-content .rounded-2xl {
+  transition: background-color 550ms ease, border-color 550ms ease, color 550ms ease !important;
+}
 
 /* ===== ARDEVA · C1 — Splash cinematográfico y marca futurista ===== */
 #ardeva-splash {

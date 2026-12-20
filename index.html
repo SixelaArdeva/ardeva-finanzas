@@ -2067,23 +2067,51 @@
         `;
       }
 
-      // Esfera con onda dinámica para Presupuesto
+      // Esfera con onda dinámica para Presupuesto — V6.9 · 4 etapas físicas
+      // normal (<80) · almost (80-94) · cracking (95-99) · exploded (>=100)
+      function budgetStageFor(spent, budget) {
+        const rawPct = budget > 0 ? Math.round((spent / budget) * 100) : 0;
+        if (budget > 0 && spent >= budget) return 'exploded';
+        if (rawPct >= 95) return 'cracking';
+        if (rawPct >= 80) return 'almost';
+        return 'normal';
+      }
       function renderBudgetWaveSVG(spent, budget, accent) {
-        const rawPct = budget > 0 ? (spent / budget) * 100 : 0;
-        const pct = Math.min(100, Math.round(rawPct));
-        const isLimit = rawPct >= 90 && rawPct <= 100;
-        const isExploded = rawPct > 100;
-        const fillColor = isExploded ? '#e11d48' : (isLimit ? '#f59e0b' : accent.hex);
-        const fillColor2 = isExploded ? '#be123c' : (isLimit ? '#d97706' : accent.hex);
+        const rawPct = budget > 0 ? Math.round((spent / budget) * 100) : 0;
+        const pct = Math.min(100, Math.max(0, rawPct));
+        const budgetStage = budgetStageFor(spent, budget);
+        const stageCfg = {
+          normal:   { c1: accent.hex, c2: accent.hex, label: `${rawPct}% del límite` },
+          almost:   { c1: '#f59e0b', c2: '#ea580c', label: `${rawPct}% · Casi al límite` },
+          cracking: { c1: '#ef4444', c2: '#b91c1c', label: `${rawPct}% · ¡A punto de reventar!` },
+          exploded: { c1: '#e11d48', c2: '#be123c', label: `${rawPct}% ¡Reventado!` },
+        }[budgetStage];
+        const fillColor = stageCfg.c1;
+        const fillColor2 = stageCfg.c2;
+        const isExploded = budgetStage === 'exploded';
+        const stageSphereCls = {
+          normal: '', almost: 'budget-almost-sphere', cracking: 'budget-cracking-sphere', exploded: 'budget-exploded-sphere',
+        }[budgetStage];
         // Nivel del líquido dentro de viewBox 200x200
         const liqTop = 200 - (pct / 100) * 176; // r=88, centro en 100,100
-        const stateCls = isExploded ? 'budget-exploded-sphere' : (isLimit ? 'budget-limit-sphere' : '');
-        const crackSvg = (isLimit || isExploded) ? `
+        const showCracks = budgetStage === 'cracking' || budgetStage === 'exploded';
+        const crackSvg = showCracks ? `
           <g class="budget-cracks" stroke="rgba(255,255,255,0.4)" stroke-width="1.2" fill="none" stroke-linecap="round">
             <path d="M100 22 l-10 20 l12 16 l-8 22" />
             <path d="M100 22 l16 12 l-6 18 l14 14" />
             <path d="M55 105 l16 -10 l10 14 l18 -8" />
             <path d="M145 125 l-14 -12 l-8 16 l-16 -6" />
+          </g>` : (budgetStage === 'almost' ? `
+          <g class="budget-stress-lines" stroke="rgba(255,255,255,0.28)" stroke-width="1" fill="none" stroke-linecap="round">
+            <path d="M100 24 l-6 14 l8 10" />
+            <path d="M142 60 l-8 12" />
+            <path d="M60 130 l10 -8 l6 10" />
+          </g>` : '');
+        const sparksSvg = budgetStage === 'cracking' ? `
+          <g class="budget-rim-sparks" fill="#fca5a5">
+            <circle cx="52" cy="48" r="1.6" /><circle cx="148" cy="60" r="1.3" />
+            <circle cx="66" cy="152" r="1.5" /><circle cx="138" cy="146" r="1.2" />
+            <circle cx="100" cy="30" r="1.4" />
           </g>` : '';
         const burstSvg = isExploded ? `
           <g class="budget-burst-debris" fill="${fillColor}">
@@ -2096,7 +2124,7 @@
         const wavePathA = 'M 0 0 Q 50 -12 100 0 T 200 0 Q 250 -12 300 0 T 400 0 L 400 260 L 0 260 Z';
         const wavePathB = 'M 0 0 Q 50 12 100 0 T 200 0 Q 250 12 300 0 T 400 0 L 400 260 L 0 260 Z';
         return `
-          <div class="relative w-44 h-44 mx-auto flex items-center justify-center ${stateCls}"
+          <div class="relative w-44 h-44 mx-auto flex items-center justify-center budget-stage-${budgetStage} ${stageSphereCls}"
             data-tip-title="Presupuesto mensual"
             data-tip-kind="Gasto acumulado del mes"
             data-tip-amount="${esc(formatCLP(spent, { suffix: true }))}${budget > 0 ? ` de ${formatCLP(budget)}` : ''}"
@@ -2114,7 +2142,7 @@
               </defs>
               <!-- Bezel metálico -->
               <circle cx="100" cy="100" r="92" fill="none" stroke="url(#glassGradient)" stroke-width="3" opacity="0.6" />
-              <circle cx="100" cy="100" r="89" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.5" />
+              <circle cx="100" cy="100" r="89" class="budget-bezel-ring" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.5" />
               ${crackSvg}
               <g clip-path="url(#budget-tank-clip)">
                 <rect x="0" y="0" width="200" height="200" fill="currentColor" fill-opacity="0.04" />
@@ -2130,11 +2158,12 @@
               <!-- Reflexión especular superior izquierda -->
               <ellipse cx="68" cy="55" rx="30" ry="20" fill="rgba(255,255,255,0.14)" transform="rotate(-25 68 55)" />
               ${burstSvg}
+              ${sparksSvg}
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
               <span class="text-[11px] font-semibold text-paper-500 dark:text-slate-400">Gastado</span>
               <span class="text-lg font-extrabold tabular-nums text-paper-900 dark:text-white">${formatCLP(spent)}</span>
-              <span class="mt-0.5 text-xs font-bold tabular-nums" style="color:${fillColor}">${isExploded ? `${Math.round(rawPct)}% ¡Reventado!` : pct + '% del límite'}</span>
+              <span class="mt-0.5 text-xs font-bold tabular-nums" style="color:${fillColor}">${stageCfg.label}</span>
             </div>
           </div>
         `;
@@ -2973,11 +3002,13 @@
           `;
         }).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
 
-        const isBudgetExploded = effectiveBudget > 0 && totals.expense > effectiveBudget;
+        const isBudgetExploded = effectiveBudget > 0 && totals.expense >= effectiveBudget;
+        const budgetStage = budgetStageFor(totals.expense, effectiveBudget);
+        const sphereCardCls = budgetStage === 'cracking' ? ' budget-stage-cracking' : (budgetStage === 'almost' ? ' budget-stage-almost' : '');
         return `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 ${isBudgetExploded ? 'budget-exploded' : ''}">
             <!-- Esfera de Presupuesto -->
-            <section class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between gap-4">
+            <section class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between gap-4${sphereCardCls}">
               <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <h2 class="text-sm font-bold text-paper-900 dark:text-white">Presupuesto mensual</h2>
@@ -3998,6 +4029,45 @@
         showToast(`${MONTHS_ES[ui.viewMonth]} ${ui.viewYear} iniciado con ${formatCLP(val)}.`);
       }
 
+      // V6.9 · Sincroniza la atmósfera roja full-page con el estado del presupuesto
+      function syncBudgetExplodedBody() {
+        let exploded = false;
+        if (ui.activeTab === 'presupuesto') {
+          const totals = getMonthTotals(ui.viewYear, ui.viewMonth);
+          const budget = getMonthlyBudget();
+          const { totalAssigned } = getCategoryBudgetsTotal();
+          const effectiveBudget = budget > 0 ? budget : totalAssigned;
+          exploded = effectiveBudget > 0 && totals.expense >= effectiveBudget;
+        }
+        const wasExploded = document.body.classList.contains('ardeva-budget-exploded');
+        document.body.classList.toggle('ardeva-budget-exploded', exploded);
+        const isDark = document.documentElement.classList.contains('dark');
+        const meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', exploded ? (isDark ? '#12070B' : '#F7EAEA') : (isDark ? '#0D1014' : '#F2F0EA'));
+        if (exploded && !wasExploded) spawnRedSpreadShockwave();
+      }
+
+      // V6.9 · Onda de choque radial al entrar a Presupuesto reventado (una vez por entrada)
+      function spawnRedSpreadShockwave() {
+        const ts = window.ARDEVA_MOTION ? window.ARDEVA_MOTION.getTimeScale() : 1;
+        if (ts === 0) return; // reduced-motion: sin shockwave
+        const sphere = document.querySelector('.budget-exploded-sphere .budget-sphere-svg')?.parentElement
+          || document.querySelector('.budget-stage-exploded')
+          || document.querySelector('[data-tip-title="Presupuesto mensual"]');
+        const rect = sphere ? sphere.getBoundingClientRect() : null;
+        const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+        const el = document.createElement('div');
+        el.id = 'ardeva-red-spread';
+        el.style.setProperty('--rs-x', `${cx}px`);
+        el.style.setProperty('--rs-y', `${cy}px`);
+        el.style.setProperty('--rs-dur', `${Math.max(120, Math.round(850 * ts))}ms`);
+        document.body.appendChild(el);
+        const cleanup = () => { if (el.parentNode) el.parentNode.removeChild(el); };
+        el.addEventListener('animationend', cleanup, { once: true });
+        setTimeout(cleanup, 1200);
+      }
+
       function renderApp() {
         applyThemeAndBrand();
         renderNav();
@@ -4024,6 +4094,8 @@
         if (window.ARDEVA_MOTION && ui.activeTab === 'metas') {
           window.ARDEVA_MOTION.goalEntrances(main);
         }
+        // V6.9: atmósfera roja full-page cuando el presupuesto está reventado (al final: DOM listo para el shockwave)
+        syncBudgetExplodedBody();
       }
 
       // -----------------------------------------------------------------------
