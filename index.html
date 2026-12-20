@@ -519,6 +519,8 @@
           { id: 'cat_sueldo', name: 'Sueldo / Trabajo', icon: '💵', color: '#059669', type: 'income', budgetLimit: 0 },
           { id: 'cat_extra', name: 'Ingresos extra', icon: '💸', color: '#0d9488', type: 'income', budgetLimit: 0 },
           { id: 'cat_devolucion', name: 'Devolución / Reembolso', icon: '🔁', color: '#2563eb', type: 'income', budgetLimit: 0 },
+          { id: 'cat_ingreso_prestamo', name: 'Préstamo recibido', icon: '🤝', color: '#f59e0b', type: 'income', budgetLimit: 0 },
+          { id: 'cat_ingreso_regalo', name: 'Regalo / Aporte', icon: '🎁', color: '#ec4899', type: 'income', budgetLimit: 0 },
           { id: 'cat_ahorro', name: 'Ahorro Personal', icon: '🐷', color: '#1d4ed8', type: 'savings', budgetLimit: 0 },
           { id: 'cat_meta', name: 'Meta Personal', icon: '🎯', color: '#4f46e5', type: 'savings', budgetLimit: 0 },
         ];
@@ -626,6 +628,23 @@
         return added;
       }
 
+      // V6.6 · Segunda pasada no-destructiva: categorías de ingreso préstamo/regalo.
+      const EXTRA_SEEDED_CAT_IDS_V6 = ['cat_ingreso_prestamo', 'cat_ingreso_regalo'];
+      function ensureMissingLoanCategories(target = db) {
+        if (!target || !target.settings || target.settings.seededLoanCatsV6) return 0;
+        if (!Array.isArray(target.categories)) target.categories = [];
+        const have = new Set(target.categories.map(c => c.id));
+        const defs = createDefaultCategories();
+        let added = 0;
+        for (const id of EXTRA_SEEDED_CAT_IDS_V6) {
+          if (have.has(id)) continue;
+          const def = defs.find(d => d.id === id);
+          if (def) { target.categories.push({ ...def }); added++; }
+        }
+        target.settings.seededLoanCatsV6 = true;
+        return added;
+      }
+
       function normalizeDB(raw) {
         const base = createInitialDB(true, 0);
         const merged = {
@@ -656,6 +675,7 @@
           })),
         };
         ensureMissingDefaultCategories(merged);
+        ensureMissingLoanCategories(merged);
         if (!ACCENTS[merged.settings.accent]) merged.settings.accent = 'emerald';
         if (merged.settings.theme !== 'dark') merged.settings.theme = 'light';
         return merged;
@@ -1864,7 +1884,7 @@
                   <button type="button" data-donut-slice="${item.cat.id}" data-donut-label="${esc(item.cat.name)}" data-donut-amount="${esc(formatCLP(item.total))}" data-donut-pct="${pct}%" data-donut-count="${item.count}" class="donut-legend-row ${lFocus ? 'is-active' : ''} ${lDim ? 'is-dim' : ''} flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-paper-200/70 dark:hover:bg-obsidian-800 text-left transition" style="transition-delay:${li * 40}ms">
                     <span class="flex items-center gap-2 min-w-0">
                       <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.cat.color}"></span>
-                      <span class="text-xs font-semibold truncate">${esc(item.cat.name)}</span>
+                      <span class="text-xs font-semibold truncate">${esc(item.cat.name)}${item.cat.id === 'cat_ingreso_prestamo' ? ' <span class="px-1 py-px rounded text-[8px] font-extrabold uppercase bg-amber-500/15 text-amber-700 dark:text-amber-400">deuda</span>' : ''}</span>
                     </span>
                     <span class="text-xs font-bold tabular-nums text-paper-500 dark:text-slate-400 shrink-0">${pct}%</span>
                   </button>
@@ -2665,7 +2685,7 @@
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-semibold text-paper-900 dark:text-white truncate">${esc(item.cat.name)}</span>
+                        <span class="text-sm font-semibold text-paper-900 dark:text-white truncate">${esc(item.cat.name)}${item.cat.id === 'cat_ingreso_prestamo' ? ' <span class="align-middle px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">Genera deuda</span>' : ''}</span>
                         <span class="text-sm font-bold tabular-nums ${typeAmountClass}">
                           ${ui.summaryType === 'expense' ? formatCLP(-item.total, { suffix: true }) : formatCLP(item.total, { withSign: true, suffix: true })}
                         </span>
@@ -3099,7 +3119,12 @@
         const creditCards = db.accounts.filter(a => a.type === 'credit_card');
         const totalAssets = assetAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
         const totalDebts = db.accounts.filter(isDebtLike).reduce((s, a) => s + Math.abs(Number(a.balance) || 0), 0);
-        const netWorth = totalAssets - totalDebts;
+        // V6.6 · Balance real coherente: incluir préstamos por devolver, informar por cobrar
+        const loansSum = getLoansSummary();
+        const borrowedPending = loansSum.totalToRepay || 0;
+        const lentPending = loansSum.totalToCollect || 0;
+        const deudasMostradas = totalDebts + borrowedPending;
+        const netWorth = totalAssets - deudasMostradas;
         const typeLabels = { debit: 'Débito / Banco', cash: 'Efectivo', savings: 'Ahorro', debt: 'Deuda', credit_card: 'Tarjeta de Crédito' };
         const totalCardCommitment = creditCards.reduce((s, c) =>
           s + getCardMonthlyProjection(c.id, ui.viewYear, ui.viewMonth).estimatedStatement, 0);
@@ -3137,7 +3162,7 @@
             `).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
 
         // F4-2 · Préstamos entre personas (bidireccional)
-        const loans = getLoansSummary();
+        const loans = loansSum;
         const settledLoans = (db.receivables || []).filter(r => r && r.settled);
         const loanPend = r => Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0));
         const loanRow = (rec, isLent) => {
@@ -3156,6 +3181,7 @@
                 <div class="flex items-center gap-1.5 shrink-0">
                   ${isLent ? `<button type="button" data-remind-loan="${rec.id}" class="p-1.5 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-400 hover:text-paper-700 dark:hover:text-slate-200 text-xs transition" title="Copiar recordatorio">📋</button>` : ''}
                   <button type="button" data-edit-loan="${rec.id}" class="p-1.5 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-400 hover:text-paper-700 dark:hover:text-slate-200 text-xs transition" title="Editar">✎</button>
+                  <button type="button" data-forgive-loan="${rec.id}" class="p-1.5 rounded-xl hover:bg-pink-500/15 text-pink-500 transition" title="${isLent ? 'Perdonar / convertir en regalo' : 'Me lo regalaron'}">🎁</button>
                   <button type="button" data-settle-loan="${rec.id}" class="px-3.5 py-2 rounded-xl ${actionCls} text-white text-xs font-bold transition">${actionLabel}</button>
                 </div>
               </div>
@@ -3194,7 +3220,9 @@
               </div>
               <div class="rounded-2xl bg-rose-600/10 px-3.5 py-2.5 col-span-2 sm:col-span-1">
                 <div class="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-400">Deudas y tarjetas pendientes</div>
-                <div class="text-sm font-extrabold tabular-nums text-rose-800 dark:text-rose-200">${formatCLP(totalDebts)}</div>
+                <div class="text-sm font-extrabold tabular-nums text-rose-800 dark:text-rose-200">${formatCLP(deudasMostradas)}</div>
+                ${borrowedPending > 0 ? `<div class="text-[10px] font-semibold text-rose-600/80 dark:text-rose-400/80 mt-0.5">Incluye ${formatCLP(borrowedPending)} en préstamos por devolver</div>` : ''}
+                ${lentPending > 0 ? `<div class="text-[10px] font-semibold text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">Por cobrar: +${formatCLP(lentPending)}</div>` : ''}
               </div>
             </div>
           </section>
@@ -4416,18 +4444,19 @@
             ${type !== 'transfer' ? `
               <div>
                 <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1.5">Categoría</label>
-                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-40 overflow-y-auto pr-1">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
                   ${cats.map(c => `
                     <label class="cursor-pointer">
                       <input type="radio" name="tx-cat" value="${c.id}" class="peer sr-only" ${c.id === selectedCat ? 'checked' : ''} />
                       <div class="p-2.5 rounded-2xl border border-paper-300/80 dark:border-slate-800 peer-checked:border-emerald-600 peer-checked:bg-emerald-600/10 text-center transition">
                         <div class="text-lg">${esc(c.icon)}</div>
-                        <div class="text-[11px] font-semibold truncate mt-0.5">${esc(c.name)}</div>
+                        <div class="text-[11px] font-semibold leading-tight line-clamp-2 mt-0.5">${esc(c.name)}</div>
                       </div>
                     </label>
                   `).join('')}
                 </div>
               </div>
+              <div id="tx-loan-panel"></div>
             ` : `
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -4496,6 +4525,220 @@
           </form>
         `);
         setTimeout(() => document.getElementById('tx-amount')?.focus(), 40);
+        updateTxLoanPanel();
+        document.querySelectorAll('input[name="tx-cat"]').forEach(r => r.addEventListener('change', updateTxLoanPanel));
+      }
+
+      // V6.6 · Panel contextual de sincronización movimiento ↔ préstamo
+      function getPendingLoans(dir) {
+        return (db.receivables || []).filter(r => r && !r.settled && (r.direction || 'lent') === dir);
+      }
+      function loanPersonChipsHtml() {
+        const people = [...new Set((db.receivables || []).map(r => r.person).filter(Boolean))];
+        if (!people.length) return '';
+        return `<div class="flex flex-wrap gap-1.5">${people.map(p =>
+          `<button type="button" data-loan-person="${esc(p)}" class="px-2.5 py-1 rounded-xl bg-amber-600/10 text-amber-800 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-600/20 transition">👤 ${esc(p)}</button>`).join('')}</div>`;
+      }
+      function cleanLoanPerson(title) {
+        let s = String(title || '').toUpperCase().replace(/\s+/g, ' ').trim();
+        s = s.replace(/^(TRANSF\.?|TRANSFERENCIA|DEP\.?|DEPOSITO|PAGO|ABONO|GIRO|COMPRA)\s+(DE|DEL|A|POR)?\s*/i, '');
+        s = s.replace(/\b(DESDE|HACIA|PARA)\b.*$/i, '');
+        const words = s.split(' ').filter(w => w.length > 1).slice(0, 3);
+        return words.join(' ') || '';
+      }
+      function updateTxLoanPanel() {
+        const panel = document.getElementById('tx-loan-panel');
+        if (!panel) return;
+        const type = document.getElementById('tx-type-input')?.value || 'expense';
+        const cat = document.querySelector('input[name="tx-cat"]:checked')?.value || '';
+        const form = document.getElementById('tx-form');
+        const existing = form?.dataset.txId ? db.transactions.find(t => t.id === form.dataset.txId) : null;
+        const linked = existing?.linkedLoanId ? (db.receivables || []).find(r => r.id === existing.linkedLoanId) : null;
+        const pendingBorrowed = getPendingLoans('borrowed');
+        const pendingLent = getPendingLoans('lent');
+        const personVal = esc(linked?.person || cleanLoanPerson(existing?.title || document.getElementById('tx-title')?.value || ''));
+        const chips = loanPersonChipsHtml();
+        const loanOpts = (list, isB) => list.map(r => {
+          const rem = Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0));
+          return `<option value="${r.id}">${esc(r.person || 'Persona')} · ${formatCLP(rem)}</option>`;
+        }).join('');
+        let html = '';
+        if (type === 'income' && cat === 'cat_ingreso_prestamo') {
+          const linkable = pendingBorrowed.filter(r => !r.sourceTxId);
+          html = `
+            <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 space-y-2">
+              <div class="text-xs font-bold text-amber-800 dark:text-amber-300">🤝 Sincronizar con Cuentas y Deudas (Me prestaron)</div>
+              <label class="flex items-center gap-2 text-xs font-semibold text-paper-700 dark:text-slate-200 cursor-pointer">
+                <input type="checkbox" id="tx-loan-sync" ${linked ? 'checked' : 'checked'} class="w-4 h-4 accent-amber-600" /> Activar sincronización
+              </label>
+              <div id="tx-loan-fields" class="space-y-2">
+                <input id="tx-loan-person" type="text" maxlength="40" value="${personVal}" placeholder="¿Quién te prestó?" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-amber-500/30 text-xs font-semibold" />
+                ${chips}
+                <select id="tx-loan-mode" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-amber-500/30 text-xs font-semibold">
+                  <option value="new">📥 Crear nueva deuda (Debo devolver)</option>
+                  ${linkable.length ? '<option value="link">🔗 Vincular a préstamo ya existente</option>' : ''}
+                </select>
+                ${linkable.length ? `<select id="tx-loan-link" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-amber-500/30 text-xs font-semibold">${loanOpts(linkable, true)}</select>` : ''}
+              </div>
+            </div>`;
+        } else if (type === 'expense' && cat === 'cat_prestamo') {
+          const repayOpts = loanOpts(pendingBorrowed, true);
+          html = `
+            <div class="rounded-2xl border border-teal-500/30 bg-teal-500/10 px-3.5 py-3 space-y-2">
+              <div class="text-xs font-bold text-teal-800 dark:text-teal-300">🤝 Vincular con préstamo</div>
+              <label class="flex items-center gap-2 text-xs font-semibold text-paper-700 dark:text-slate-200 cursor-pointer">
+                <input type="radio" name="tx-loan-act" value="lend" checked class="accent-teal-600" /> 📤 Presté plata (Me deben)
+              </label>
+              ${pendingBorrowed.length ? `
+              <label class="flex items-center gap-2 text-xs font-semibold text-paper-700 dark:text-slate-200 cursor-pointer">
+                <input type="radio" name="tx-loan-act" value="repay" class="accent-teal-600" /> ✅ Abono / devolución de préstamo
+              </label>
+              <select id="tx-loan-pay" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-teal-500/30 text-xs font-semibold">${repayOpts}</select>` : ''}
+              <div id="tx-loan-lend-fields" class="space-y-2">
+                <input id="tx-loan-person" type="text" maxlength="40" value="${personVal}" placeholder="¿A quién le prestaste?" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-teal-500/30 text-xs font-semibold" />
+                ${chips}
+              </div>
+            </div>`;
+        } else if (type === 'income' && cat === 'cat_devolucion' && pendingLent.length) {
+          html = `
+            <div class="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-3 space-y-2">
+              <label class="flex items-center gap-2 text-xs font-semibold text-paper-700 dark:text-slate-200 cursor-pointer">
+                <input type="checkbox" id="tx-loan-refund" class="w-4 h-4 accent-sky-600" /> ¿Es pago de alguien que te debía?
+              </label>
+              <select id="tx-loan-collect" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-sky-500/30 text-xs font-semibold">${loanOpts(pendingLent, false)}</select>
+            </div>`;
+        }
+        panel.innerHTML = html;
+        panel.querySelectorAll('[data-loan-person]').forEach(b => b.addEventListener('click', () => {
+          const i = document.getElementById('tx-loan-person'); if (i) i.value = b.dataset.loanPerson;
+        }));
+        const sync = document.getElementById('tx-loan-sync');
+        const fields = document.getElementById('tx-loan-fields');
+        if (sync && fields) sync.addEventListener('change', () => fields.classList.toggle('hidden', !sync.checked));
+        const mode = document.getElementById('tx-loan-mode');
+        const linkSel = document.getElementById('tx-loan-link');
+        if (mode && linkSel) mode.addEventListener('change', () => linkSel.classList.toggle('hidden', mode.value !== 'link'));
+        const lendFields = document.getElementById('tx-loan-lend-fields');
+        const paySel = document.getElementById('tx-loan-pay');
+        document.querySelectorAll('input[name="tx-loan-act"]').forEach(r => r.addEventListener('change', () => {
+          if (lendFields) lendFields.classList.toggle('hidden', r.value !== 'lend' || !r.checked);
+          if (paySel) paySel.classList.toggle('hidden', !(document.querySelector('input[name="tx-loan-act"]:checked')?.value === 'repay'));
+        }));
+      }
+
+      // Espejo movimiento ↔ préstamo: crea/vincula/desvincula sin duplicar transacciones
+      function applyTxLoanMirror(tx, existing) {
+        // Edición de un movimiento-pago existente: resincroniza el abono aplicado
+        if (existing?.loanMeta) {
+          const rec = (db.receivables || []).find(r => r.id === existing.loanMeta.loanId);
+          if (rec) {
+            const delta = tx.amount - (Number(existing.amount) || 0);
+            if (delta) {
+              rec.paidAmount = Math.max(0, (Number(rec.paidAmount) || 0) + delta);
+              rec.settled = rec.paidAmount >= (Number(rec.amount) || 0);
+            }
+          }
+        }
+        const isLoanPrincipalCat = (tx.type === 'income' && tx.categoryId === 'cat_ingreso_prestamo')
+          || (tx.type === 'expense' && tx.categoryId === 'cat_prestamo');
+        const prevLinkedId = existing?.linkedLoanId || '';
+        const unlinkPrev = () => {
+          if (!prevLinkedId) return;
+          const rec = (db.receivables || []).find(r => r.id === prevLinkedId);
+          if (rec && rec.sourceTxId === tx.id) {
+            if (!(Number(rec.paidAmount) > 0)) {
+              db.receivables = db.receivables.filter(r => r.id !== rec.id);
+            } else {
+              rec.sourceTxId = null;
+              showToast('Préstamo desvinculado (ya tenía abonos).', 'error');
+            }
+          }
+          tx.linkedLoanId = '';
+        };
+        // A) Ingreso "Préstamo recibido"
+        if (tx.type === 'income' && tx.categoryId === 'cat_ingreso_prestamo') {
+          const sync = document.getElementById('tx-loan-sync');
+          if (sync && !sync.checked) { unlinkPrev(); return; }
+          const mode = document.getElementById('tx-loan-mode')?.value || 'new';
+          const person = (document.getElementById('tx-loan-person')?.value || '').trim() || cleanLoanPerson(tx.title) || 'Persona';
+          if (mode === 'link') {
+            const rec = (db.receivables || []).find(r => r.id === document.getElementById('tx-loan-link')?.value);
+            if (rec) { rec.sourceTxId = tx.id; tx.linkedLoanId = rec.id; }
+            else unlinkPrev();
+            return;
+          }
+          unlinkPrev();
+          const rec = {
+            id: uid('rcv'), direction: 'borrowed', person,
+            title: tx.title || 'Préstamo recibido', amount: tx.amount, paidAmount: 0,
+            dateYMD: tx.dateYMD, note: tx.note || '', settled: false, sourceTxId: tx.id,
+          };
+          db.receivables.push(rec);
+          tx.linkedLoanId = rec.id;
+          return;
+        }
+        // B) Gasto "Préstamos"
+        if (tx.type === 'expense' && tx.categoryId === 'cat_prestamo') {
+          const act = document.querySelector('input[name="tx-loan-act"]:checked')?.value || 'lend';
+          if (act === 'repay') {
+            unlinkPrev();
+            const rec = (db.receivables || []).find(r => r.id === document.getElementById('tx-loan-pay')?.value);
+            if (rec) {
+              rec.paidAmount = (Number(rec.paidAmount) || 0) + tx.amount;
+              if (rec.paidAmount >= (Number(rec.amount) || 0)) rec.settled = true;
+              tx.loanMeta = { loanId: rec.id, action: 'repay', appliedAmount: tx.amount };
+            }
+            return;
+          }
+          // lend: crear deuda "me deben"
+          const person = (document.getElementById('tx-loan-person')?.value || '').trim() || cleanLoanPerson(tx.title) || 'Persona';
+          unlinkPrev();
+          const rec = {
+            id: uid('rcv'), direction: 'lent', person,
+            title: tx.title || 'Préstamo', amount: tx.amount, paidAmount: 0,
+            dateYMD: tx.dateYMD, note: tx.note || '', settled: false, sourceTxId: tx.id,
+          };
+          db.receivables.push(rec);
+          tx.linkedLoanId = rec.id;
+          return;
+        }
+        // C) Ingreso "Devolución" aplicado como cobro de préstamo
+        if (tx.type === 'income' && tx.categoryId === 'cat_devolucion'
+          && document.getElementById('tx-loan-refund')?.checked) {
+          const rec = (db.receivables || []).find(r => r.id === document.getElementById('tx-loan-collect')?.value);
+          if (rec) {
+            unlinkPrev();
+            rec.paidAmount = (Number(rec.paidAmount) || 0) + tx.amount;
+            if (rec.paidAmount >= (Number(rec.amount) || 0)) rec.settled = true;
+            tx.loanMeta = { loanId: rec.id, action: 'collect', appliedAmount: tx.amount };
+          }
+          return;
+        }
+        // Categoría/tipo ya no corresponde a préstamo → limpiar vínculo
+        if (prevLinkedId || !isLoanPrincipalCat) unlinkPrev();
+      }
+
+      function forgiveLoan(recId) {
+        const rec = (db.receivables || []).find(r => r.id === recId);
+        if (!rec || rec.settled) return;
+        rec.settled = true;
+        rec.status = 'forgiven';
+        rec.forgivenAt = Date.now();
+        rec.paidAmount = Math.max(Number(rec.paidAmount) || 0, Number(rec.amount) || 0);
+        const tx = rec.sourceTxId ? db.transactions.find(t => t.id === rec.sourceTxId) : null;
+        if (tx) {
+          const isBorrowed = rec.direction === 'borrowed';
+          if (isBorrowed && tx.categoryId === 'cat_ingreso_prestamo') {
+            tx.categoryId = 'cat_ingreso_regalo';
+            tx.note = ((tx.note || '') + ' (Pasó a regalo)').trim();
+          } else if (!isBorrowed && tx.categoryId === 'cat_prestamo') {
+            tx.categoryId = 'cat_regalos';
+            tx.note = ((tx.note || '') + ' (Pasó a regalo)').trim();
+          }
+        }
+        saveDB();
+        renderApp();
+        showToast('Préstamo perdonado como regalo 🎁');
       }
 
       // MODAL: Configurar Presupuesto e Ingreso Estimado
@@ -5536,6 +5779,17 @@
         applyTransactionAccountEffect(tx, -1);
         revertCardPaymentMeta(tx);
         revertLoanMeta(tx);
+        if (tx.linkedLoanId) {
+          const rec = (db.receivables || []).find(r => r.id === tx.linkedLoanId);
+          if (rec && rec.sourceTxId === tx.id) {
+            if (!(Number(rec.paidAmount) > 0)) {
+              db.receivables = db.receivables.filter(r => r.id !== rec.id);
+            } else {
+              rec.sourceTxId = null;
+              showToast('Préstamo desvinculado (ya tenía abonos).', 'error');
+            }
+          }
+        }
         db.transactions.splice(idx, 1);
         saveDB();
         renderApp();
@@ -5880,6 +6134,19 @@
           };
           applyTransactionAccountEffect(tx, 1);
           db.transactions.push(tx);
+          // V6.6 · Préstamo/regalo importado: crea la deuda vinculada sin duplicar movimientos
+          if (!r.isCashWithdrawal && (tx.categoryId === 'cat_ingreso_prestamo' || tx.categoryId === 'cat_prestamo')) {
+            const isB = tx.categoryId === 'cat_ingreso_prestamo';
+            const person = cleanLoanPerson(tx.title) || 'Persona';
+            const rec = {
+              id: uid('rcv'), direction: isB ? 'borrowed' : 'lent', person,
+              title: tx.title || (isB ? 'Préstamo recibido' : 'Préstamo'),
+              amount: tx.amount, paidAmount: 0, dateYMD: tx.dateYMD,
+              note: 'Importado de cartola', settled: false, sourceTxId: tx.id,
+            };
+            db.receivables.push(rec);
+            tx.linkedLoanId = rec.id;
+          }
           count += 1;
 
           // Memoria de comercios: aprende la clasificación de cada fila
@@ -6147,6 +6414,17 @@
         // F4-2 · Botones de préstamos entre personas
         if (ds.settleLoan) { openCollectReceivableModal(ds.settleLoan); return; }
         if (ds.editLoan) { openReceivableModal(ds.editLoan); return; }
+        if (ds.forgiveLoan) {
+          const rec = (db.receivables || []).find(r => r.id === ds.forgiveLoan);
+          if (rec && !rec.settled) {
+            const isB = rec.direction === 'borrowed';
+            const remaining = Math.max(0, (Number(rec.amount) || 0) - (Number(rec.paidAmount) || 0));
+            openConfirmModal('Perdonar préstamo',
+              `${isB ? '🤝' : '📤'} ${esc(rec.person || 'Persona')} · ${formatCLP(remaining)} pendiente. Se marcará como regalo${rec.sourceTxId ? ' y el movimiento vinculado pasará a categoría Regalo / Aporte' : ''}. No mueve saldos de cuentas.`,
+              'Perdonar 🎁', () => forgiveLoan(ds.forgiveLoan));
+          }
+          return;
+        }
         if (ds.remindLoan) {
           const loan = (db.receivables || []).find(r => r.id === ds.remindLoan);
           if (loan) {
@@ -6341,7 +6619,7 @@
       }
 
       document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level]');
+        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-forgive-loan],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level]');
         if (!el) return;
         const action = el.dataset.action;
         if (action) {
@@ -6657,6 +6935,7 @@
               db.transactions.push(tx);
             }
             applyTransactionAccountEffect(tx, 1);
+            applyTxLoanMirror(tx, existing);
             saveDB();
             renderApp();
             closeModal();
