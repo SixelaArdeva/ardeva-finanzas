@@ -521,6 +521,7 @@
           { id: 'cat_devolucion', name: 'Devolución / Reembolso', icon: '🔁', color: '#2563eb', type: 'income', budgetLimit: 0 },
           { id: 'cat_ingreso_prestamo', name: 'Préstamo recibido', icon: '🤝', color: '#f59e0b', type: 'income', budgetLimit: 0 },
           { id: 'cat_ingreso_regalo', name: 'Regalo / Aporte', icon: '🎁', color: '#ec4899', type: 'income', budgetLimit: 0 },
+          { id: 'cat_ingreso_retiro_ahorro', name: 'Retiro de ahorro', icon: '🏦', color: '#0ea5e9', type: 'income', budgetLimit: 0 },
           { id: 'cat_ahorro', name: 'Ahorro Personal', icon: '🐷', color: '#1d4ed8', type: 'savings', budgetLimit: 0 },
           { id: 'cat_meta', name: 'Meta Personal', icon: '🎯', color: '#4f46e5', type: 'savings', budgetLimit: 0 },
         ];
@@ -645,6 +646,23 @@
         return added;
       }
 
+      // V6.8 · Tercera pasada no-destructiva: retiro de ahorro
+      const EXTRA_SEEDED_CAT_IDS_V8 = ['cat_ingreso_retiro_ahorro'];
+      function ensureMissingWithdrawalCategory(target = db) {
+        if (!target || !target.settings || target.settings.seededWithdrawalCatV8) return 0;
+        if (!Array.isArray(target.categories)) target.categories = [];
+        const have = new Set(target.categories.map(c => c.id));
+        const defs = createDefaultCategories();
+        let added = 0;
+        for (const id of EXTRA_SEEDED_CAT_IDS_V8) {
+          if (have.has(id)) continue;
+          const def = defs.find(d => d.id === id);
+          if (def) { target.categories.push({ ...def }); added++; }
+        }
+        target.settings.seededWithdrawalCatV8 = true;
+        return added;
+      }
+
       function normalizeDB(raw) {
         const base = createInitialDB(true, 0);
         const merged = {
@@ -676,6 +694,7 @@
         };
         ensureMissingDefaultCategories(merged);
         ensureMissingLoanCategories(merged);
+        ensureMissingWithdrawalCategory(merged);
         if (!ACCENTS[merged.settings.accent]) merged.settings.accent = 'emerald';
         if (merged.settings.theme !== 'dark') merged.settings.theme = 'light';
         return merged;
@@ -1037,7 +1056,14 @@
         }
         const acc = db.accounts.find(a => a.id === tx.accountId);
         if (isLiquidAccount(acc)) {
-          if (tx.type === 'income') acc.balance += amt;
+          if (tx.type === 'income') {
+            acc.balance += amt;
+            // V6.8 · Retiro de ahorro: el ingreso entra a la cuenta y se descuenta del ahorro
+            if (tx.categoryId === 'cat_ingreso_retiro_ahorro' && tx.fromSavingsAccountId && tx.fromSavingsAccountId !== tx.accountId) {
+              const savAcc = db.accounts.find(a => a.id === tx.fromSavingsAccountId);
+              if (savAcc) savAcc.balance -= amt;
+            }
+          }
           else if (tx.type === 'expense') acc.balance -= amt;
           else if (tx.type === 'savings') {
             // Al ahorrar, el dinero se aparta a tu Fondo de Ahorro (no se pierde)
@@ -1185,6 +1211,20 @@
               reasonHint: '🧠 Clasificado por tu historial',
             };
           }
+        }
+
+        // 0.5 V6.8 · Retiro desde cuenta de ahorro propia (ingreso positivo que baja el ahorro)
+        if (signedAmount > 0 && /\b(retiro\s+ahorro|desde\s+ahorro|rescate\s+ahorro|traspaso\s+cuenta\s+ahorro|traspaso\s+cuenta\s+propia|retiro\s+desde\s+ahorro)\b/i.test(lower)) {
+          return {
+            type: 'income',
+            amount: absAmt,
+            categoryId: 'cat_ingreso_retiro_ahorro',
+            quality: '',
+            isCashWithdrawal: false,
+            purpose: '',
+            fromSavingsAccountId: (db.accounts.find(a => a.type === 'savings') || {}).id || '',
+            reasonHint: '🏦 Posible retiro desde tu cuenta de ahorro',
+          };
         }
 
         // 1. Ahorro / reserva personal
@@ -1466,11 +1506,13 @@
           }
         }
 
-        const wantsSavings = /\bahorro\b/i.test(text);
-        const wantsIncome = !wantsSavings && (
+        // V6.8 · "retiro ahorro"/"desde ahorro" = ingreso que baja el ahorro, no un aporte
+        const wantsWithdrawal = /\b(retiro\s+ahorro|desde\s+ahorro|rescate\s+ahorro|traspaso\s+cuenta\s+ahorro|traspaso\s+cuenta\s+propia|retiro\s+desde\s+ahorro)\b/i.test(text);
+        const wantsSavings = !wantsWithdrawal && /\bahorro\b/i.test(text);
+        const wantsIncome = wantsWithdrawal || (!wantsSavings && (
           /^\s*\+/.test(text) ||
           /\b(sueldo|ingreso|abono|remuneracion|bono|devolucion|reembolso|pago\s+recibido)\b/i.test(text)
-        );
+        ));
         const explicitType = wantsIncome ? 'income' : 'expense';
 
         // Primer token numérico válido (miles con punto, decimales y sufijo k)
@@ -1503,6 +1545,7 @@
           categoryId: classified.categoryId || '',
           quality,
           isCashWithdrawal: Boolean(classified.isCashWithdrawal),
+          fromSavingsAccountId: classified.fromSavingsAccountId || '',
         };
       }
 
@@ -1884,7 +1927,7 @@
                   <button type="button" data-donut-slice="${item.cat.id}" data-donut-label="${esc(item.cat.name)}" data-donut-amount="${esc(formatCLP(item.total))}" data-donut-pct="${pct}%" data-donut-count="${item.count}" class="donut-legend-row ${lFocus ? 'is-active' : ''} ${lDim ? 'is-dim' : ''} flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-paper-200/70 dark:hover:bg-obsidian-800 text-left transition" style="transition-delay:${li * 40}ms">
                     <span class="flex items-center gap-2 min-w-0">
                       <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.cat.color}"></span>
-                      <span class="text-xs font-semibold truncate">${esc(item.cat.name)}${item.cat.id === 'cat_ingreso_prestamo' ? ' <span class="px-1 py-px rounded text-[8px] font-extrabold uppercase bg-amber-500/15 text-amber-700 dark:text-amber-400">deuda</span>' : ''}</span>
+                      <span class="text-xs font-semibold truncate">${esc(item.cat.name)}${item.cat.id === 'cat_ingreso_prestamo' ? ' <span class="px-1 py-px rounded text-[8px] font-extrabold uppercase bg-amber-500/15 text-amber-700 dark:text-amber-400">deuda</span>' : ''}${item.cat.id === 'cat_ingreso_retiro_ahorro' ? ' <span class="px-1 py-px rounded text-[8px] font-extrabold uppercase bg-sky-500/15 text-sky-700 dark:text-sky-300">ahorro</span>' : ''}</span>
                     </span>
                     <span class="text-xs font-bold tabular-nums text-paper-500 dark:text-slate-400 shrink-0">${pct}%</span>
                   </button>
@@ -2238,6 +2281,9 @@
                 const cat = getCategoryById(tx.categoryId);
                 const isInc = tx.type === 'income';
                 const isSav = tx.type === 'savings';
+                const isWd = tx.categoryId === 'cat_ingreso_retiro_ahorro';
+                const wdSav = isWd ? getAccountById(tx.fromSavingsAccountId) : null;
+                const reasonShort = isWd && tx.withdrawalReason ? tx.withdrawalReason.replace(/^⚡|^🛟|^🎯/, '').trim().split(' ')[0] : '';
                 const qInfo = (!isInc && !isSav && tx.quality && EXPENSE_QUALITIES[tx.quality]) ? EXPENSE_QUALITIES[tx.quality] : null;
                 const amtClass = isInc ? 'text-emerald-700 dark:text-emerald-400' : (isSav ? 'text-blue-700 dark:text-blue-400' : 'text-paper-900 dark:text-slate-100');
                 const signedAmt = isInc
@@ -2255,8 +2301,9 @@
                           <span class="text-sm font-semibold text-paper-900 dark:text-slate-100 truncate">${esc(tx.title || cat.name)}</span>
                           ${tx.isCashWithdrawal ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-paper-200 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300">💵 Giro</span>' : ''}
                           ${qInfo && qInfo.id !== 'essential' ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${qInfo.badgeClass}">${qInfo.icon} ${qInfo.short}</span>` : ''}
+                          ${isWd ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-600/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">🏦 Desde ahorro${reasonShort ? ` · ${esc(reasonShort)}` : ''}</span>` : ''}
                         </div>
-                        <div class="text-xs text-paper-500 dark:text-slate-400 truncate">${esc(cat.name)} · ${esc(accObj.name)}${detailExtra ? ` · ${esc(detailExtra)}` : ''}</div>
+                        <div class="text-xs text-paper-500 dark:text-slate-400 truncate">${isWd && wdSav ? `${esc(wdSav.name)} → ${esc(accObj.name)}` : `${esc(cat.name)} · ${esc(accObj.name)}`}${detailExtra ? ` · ${esc(detailExtra)}` : ''}</div>
                       </div>
                     </div>
                     <div class="text-right shrink-0">
@@ -2685,7 +2732,7 @@
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-semibold text-paper-900 dark:text-white truncate">${esc(item.cat.name)}${item.cat.id === 'cat_ingreso_prestamo' ? ' <span class="align-middle px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">Genera deuda</span>' : ''}</span>
+                        <span class="text-sm font-semibold text-paper-900 dark:text-white truncate">${esc(item.cat.name)}${item.cat.id === 'cat_ingreso_prestamo' ? ' <span class="align-middle px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">Genera deuda</span>' : ''}${item.cat.id === 'cat_ingreso_retiro_ahorro' ? ' <span class="align-middle px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">Del ahorro</span>' : ''}</span>
                         <span class="text-sm font-bold tabular-nums ${typeAmountClass}">
                           ${ui.summaryType === 'expense' ? formatCLP(-item.total, { suffix: true }) : formatCLP(item.total, { withSign: true, suffix: true })}
                         </span>
@@ -3385,12 +3432,30 @@
       // PESTAÑA 5: METAS, PERSONALIZACIÓN DE MARCA Y RESPALDOS
       function renderMetasTab() {
         const accent = getAccent();
+        // V6.8 · Cobertura de metas contra el pool real de ahorro
+        const totalSavingsPool = getTotalSavingsPool();
+        const totalGoalsTarget = db.goals.reduce((s, g) => s + (Number(g.targetAmount) || 0), 0);
+        const poolCoveragePct = totalGoalsTarget > 0 ? Math.min(100, Math.round((totalSavingsPool / totalGoalsTarget) * 100)) : 0;
+        const poolHeaderHtml = db.goals.length === 0 ? '' : `
+          <div class="rounded-2xl bg-sky-600/10 border border-sky-500/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-sky-900 dark:text-sky-200">🐷 Tu ahorro guardado actual: <span class="tabular-nums">${formatCLP(totalSavingsPool)}</span></div>
+            ${totalGoalsTarget > 0 ? `<div class="text-[11px] font-semibold text-sky-800/80 dark:text-sky-300/80">Cubre el <strong class="tabular-nums text-sky-900 dark:text-sky-200">${poolCoveragePct}%</strong> de tus ${db.goals.length} metas combinadas (${formatCLP(totalGoalsTarget)})</div>` : ''}
+            <div class="w-full text-[10px] text-sky-800/70 dark:text-sky-300/70">Referencia de respaldo: tu ahorro no está bloqueado en una sola meta, pero te indica qué ya podrías cubrir.</div>
+          </div>`;
         const goalsHtml = db.goals.length === 0
           ? `<div class="p-6 text-center text-xs text-paper-500 dark:text-slate-400">Define tu primera meta financiera para ver tu avance mes a mes.</div>`
           : db.goals.map(g => {
               const target = Math.max(1, Number(g.targetAmount) || 1);
               const current = Math.max(0, Number(g.currentAmount) || 0);
               const pct = Math.min(100, Math.round((current / target) * 100));
+              // V6.8 · Cobertura contra ahorro real
+              const coveredAmount = Math.min(target, totalSavingsPool);
+              const coveragePct = target > 0 ? Math.min(100, Math.round((totalSavingsPool / target) * 100)) : 0;
+              const canAffordNow = target > 0 && totalSavingsPool >= target;
+              const remainingAfterPay = Math.max(0, totalSavingsPool - target);
+              const missingAmount = Math.max(0, target - totalSavingsPool);
+              const monthsLeft = g.deadline ? Math.max(1, Math.ceil((new Date(g.deadline + 'T12:00:00') - Date.now()) / (1000 * 60 * 60 * 24 * 30.44))) : 0;
+              const monthlyNeeded = (!canAffordNow && monthsLeft > 0) ? Math.ceil(missingAmount / monthsLeft) : 0;
               return `
                 <div class="p-4 space-y-2.5" data-goal-card="${g.id}">
                   <div class="flex items-start justify-between gap-3">
@@ -3407,12 +3472,20 @@
                     </div>
                   </div>
                   <div class="flex items-center justify-between text-xs font-semibold tabular-nums">
-                    <span class="text-paper-700 dark:text-slate-200">${formatCLP(current)} de ${formatCLP(target)}</span>
-                    <span class="${accent.text}">${pct}%</span>
+                    <span class="text-paper-700 dark:text-slate-200">${formatCLP(coveredAmount)} / ${formatCLP(target)} <span class="text-paper-400 dark:text-slate-500 font-medium">· ${pct}% aportado</span></span>
+                    <span class="${canAffordNow ? 'text-emerald-600 dark:text-emerald-400' : accent.text}">${coveragePct}% cubierto por tu ahorro</span>
                   </div>
                   <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-800 overflow-hidden">
-                    <div class="h-full rounded-full transition-all" data-goal-bar data-goal-pct="${pct}" style="width:${pct}%; background:${accent.hex}"></div>
+                    <div class="h-full rounded-full transition-all ${canAffordNow ? 'shadow-[0_0_10px_rgba(16,185,129,0.55)]' : ''}" data-goal-bar data-goal-pct="${coveragePct}" style="width:${coveragePct}%; background:${canAffordNow ? '#10b981' : accent.hex}"></div>
                   </div>
+                  ${canAffordNow ? `
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">✨ Ya podrías pagarlo con tu ahorro</span>
+                    </div>
+                    <div class="text-[11px] text-paper-500 dark:text-slate-400">Si lo pagas hoy, te quedarían ${formatCLP(remainingAfterPay)} en tu ahorro guardado.</div>
+                  ` : `
+                    <div class="text-[11px] text-paper-500 dark:text-slate-400">Te faltan ${formatCLP(missingAmount)} en tu ahorro${monthlyNeeded ? ` · ≈ ${formatCLP(monthlyNeeded)}/mes desde hoy` : ''}</div>
+                  `}
                 </div>
               `;
             }).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
@@ -3424,6 +3497,7 @@
               <h2 class="text-sm font-bold text-paper-700 dark:text-slate-200">Mis metas (${db.goals.length})</h2>
               <button type="button" data-action="open-goal-modal" class="px-3.5 py-1.5 rounded-xl ${accent.bg} ${accent.bgHover} ${accent.invertBtnText || 'text-white'} text-xs font-bold transition">+ Nueva meta</button>
             </div>
+            ${poolHeaderHtml}
             <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 overflow-hidden shadow-sm">
               ${goalsHtml}
             </div>
@@ -4075,6 +4149,8 @@
         const sumUnnec = selectedRows.filter(r => r.type === 'expense' && r.quality === 'unnecessary').reduce((s, r) => s + r.amount, 0);
         const pendingGiros = selectedRows.filter(r => r.isCashWithdrawal && !r.purpose.trim()).length;
         const nonDebtAccounts = db.accounts.filter(isLiquidAccount);
+        const savingsAccountsImp = db.accounts.filter(a => a.type === 'savings');
+        const firstSavImpId = (savingsAccountsImp[0] || {}).id || '';
 
         const [detY, detM] = (draft.detectedYM || getMonthKey(ui.viewYear, ui.viewMonth)).split('-').map(Number);
         const detectedLabel = (detY && detM) ? `${MONTHS_ES[detM - 1]} ${detY}` : 'Mes actual';
@@ -4111,6 +4187,7 @@
                 row.toAccountId = validTarget;
               }
 
+              const isWdRow = row.type === 'income' && row.categoryId === 'cat_ingreso_retiro_ahorro';
               const amtTone = row.type === 'income'
                 ? 'text-emerald-700 dark:text-emerald-400'
                 : (row.type === 'savings'
@@ -4156,7 +4233,8 @@
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <select data-imp-type="${row.id}" class="px-2.5 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/80 dark:border-slate-700 text-xs font-bold">
                       <option value="expense" ${row.type === 'expense' ? 'selected' : ''}>Gasto</option>
-                      <option value="income" ${row.type === 'income' ? 'selected' : ''}>Ingreso</option>
+                      <option value="income" ${row.type === 'income' && !isWdRow ? 'selected' : ''}>Ingreso</option>
+                      <option value="savings_withdrawal" ${isWdRow ? 'selected' : ''}>🏦 Retiro desde ahorro</option>
                       <option value="savings" ${row.type === 'savings' ? 'selected' : ''}>🛡️ Ahorro (no es gasto)</option>
                       <option value="transfer" ${row.type === 'transfer' ? 'selected' : ''}>🔄 Traspaso a efectivo</option>
                     </select>
@@ -4186,6 +4264,17 @@
                       </div>
                     `}
                   </div>
+
+                  ${isWdRow ? `
+                  <div class="flex flex-wrap items-center gap-2 rounded-xl bg-sky-600/10 border border-sky-500/25 px-3 py-2">
+                    <span class="text-[11px] font-bold text-sky-800 dark:text-sky-300">← Fuente:</span>
+                    <select data-imp-from-sav="${row.id}" class="px-2.5 py-1.5 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-sky-500/40 text-xs font-semibold">
+                      ${(savingsAccountsImp.filter(a => a.id !== draft.accountId)).length
+                        ? savingsAccountsImp.filter(a => a.id !== draft.accountId).map(a => `<option value="${a.id}" ${a.id === (row.fromSavingsAccountId || firstSavImpId) ? 'selected' : ''}>${esc(a.icon || '🛡️')} ${esc(a.name)} (${formatCLP(Math.max(0, Number(a.balance) || 0))})</option>`).join('')
+                        : '<option value="">Sin cuenta de ahorro</option>'}
+                    </select>
+                    <span class="text-[10px] font-bold text-sky-700 dark:text-sky-400">↩️ Baja tu ahorro · suma a tu cuenta</span>
+                  </div>` : ''}
 
                   <div data-imp-similar-slot="${row.id}" class="flex justify-end">${similarBtnHtml}</div>
                   ${(() => {
@@ -4427,8 +4516,12 @@
             </div>
 
             ${type === 'savings' ? `
-              <div class="rounded-2xl bg-blue-600/10 border border-blue-600/20 px-3.5 py-2.5 text-xs text-blue-900 dark:text-blue-200">
-                🛡️ <strong>El ahorro suma a tu respaldo:</strong> se aparta de tu saldo diario para que no lo gastes, pero <strong>no cuenta como gasto negativo</strong>.
+              <div class="rounded-2xl bg-blue-600/10 border border-blue-600/20 px-3.5 py-2.5 text-xs text-blue-900 dark:text-blue-200 space-y-2">
+                <div>🛡️ <strong>El ahorro suma a tu respaldo:</strong> se aparta de tu saldo diario para que no lo gastes, pero <strong>no cuenta como gasto negativo</strong>.</div>
+                <div class="flex gap-1.5">
+                  <button type="button" id="tx-sav-mode-save" class="px-2.5 py-1 rounded-xl bg-blue-600/15 text-blue-900 dark:text-blue-200 text-[11px] font-bold">➕ Guardar en ahorro</button>
+                  <button type="button" id="tx-sav-mode-withdraw" class="px-2.5 py-1 rounded-xl bg-sky-600/10 text-sky-800 dark:text-sky-300 text-[11px] font-bold">↩️ Saqué del ahorro</button>
+                </div>
               </div>
             ` : ''}
 
@@ -4554,6 +4647,24 @@
         setTimeout(() => document.getElementById('tx-amount')?.focus(), 40);
         updateTxLoanPanel();
         updateLoanMatchBanner();
+        // V6.8 · Atajo "Saqué del ahorro" dentro del tab Ahorro
+        const savWd = document.getElementById('tx-sav-mode-withdraw');
+        if (savWd) savWd.addEventListener('click', () => {
+          const form = document.getElementById('tx-form');
+          openTxModal(form?.dataset.txId || null, {
+            type: 'income',
+            amount: parseCLPInput(document.getElementById('tx-amount')?.value),
+            title: document.getElementById('tx-title')?.value || '',
+            note: document.getElementById('tx-note')?.value || '',
+            purpose: document.getElementById('tx-purpose')?.value || '',
+            quality: document.querySelector('input[name="tx-quality"]:checked')?.value || 'essential',
+            isCashWithdrawal: Boolean(document.getElementById('tx-is-giro')?.checked),
+            dateYMD: document.getElementById('tx-date')?.value || toYMD(new Date()),
+            categoryId: 'cat_ingreso_retiro_ahorro',
+            accountId: document.getElementById('tx-account')?.value || '',
+            toAccountId: '',
+          });
+        });
         document.querySelectorAll('input[name="tx-cat"]').forEach(r => r.addEventListener('change', () => { updateTxLoanPanel(); updateLoanMatchBanner(); }));
         const amtEl = document.getElementById('tx-amount');
         const ttlEl = document.getElementById('tx-title');
@@ -4708,7 +4819,26 @@
           return `<option value="${r.id}">${esc(r.person || 'Persona')} · ${formatCLP(rem)}</option>`;
         }).join('');
         let html = '';
-        if (type === 'income' && cat === 'cat_ingreso_prestamo') {
+        if (type === 'income' && cat === 'cat_ingreso_retiro_ahorro') {
+          // V6.8 · Retiro de ahorro: elige cuenta de ahorro origen + motivo opcional
+          const savAccounts = db.accounts.filter(a => a.type === 'savings');
+          const curAcc = document.getElementById('tx-account')?.value || existing?.accountId || '';
+          const savOpts = savAccounts.map(a =>
+            `<option value="${a.id}" ${a.id !== curAcc ? 'selected' : ''}>${esc(a.icon || '🛡️')} ${esc(a.name)} (${formatCLP(Math.max(0, Number(a.balance) || 0))})</option>`).join('');
+          html = `
+            <div class="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-3 space-y-2">
+              <div class="text-xs font-bold text-sky-800 dark:text-sky-300">🏦 Retiro desde tu ahorro <span class="font-semibold opacity-80">(entra a esta cuenta y descuenta de tu ahorro)</span></div>
+              ${savAccounts.length ? `
+              <div>
+                <label class="block text-[11px] font-semibold text-paper-500 dark:text-slate-400 mb-1" for="tx-from-savings">Cuenta de ahorro origen</label>
+                <select id="tx-from-savings" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-sky-500/30 text-xs font-semibold">${savOpts}</select>
+              </div>
+              <input type="hidden" id="tx-withdrawal-reason" value="${esc(existing?.withdrawalReason || '')}" />
+              <div class="flex flex-wrap gap-1.5">
+                ${['⚡ Por impulso', '🛟 Imprevisto', '🎯 Uso planificado'].map(r => `<button type="button" data-withdrawal-reason="${esc(r)}" class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition ${existing?.withdrawalReason === r ? 'bg-sky-600 text-white' : 'bg-sky-600/10 text-sky-800 dark:text-sky-300 hover:bg-sky-600/20'}">${r}</button>`).join('')}
+              </div>` : `<div class="text-[11px] text-sky-800/80 dark:text-sky-300/80">No tienes cuentas de ahorro: este ingreso sumará como dinero normal.</div>`}
+            </div>`;
+        } else if (type === 'income' && cat === 'cat_ingreso_prestamo') {
           const linkable = pendingBorrowed.filter(r => !r.sourceTxId);
           html = `
             <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 space-y-2">
@@ -4765,6 +4895,15 @@
         panel.innerHTML = html;
         panel.querySelectorAll('[data-loan-person]').forEach(b => b.addEventListener('click', () => {
           const i = document.getElementById('tx-loan-person'); if (i) i.value = b.dataset.loanPerson;
+        }));
+        // V6.8 · Chips de motivo de retiro
+        panel.querySelectorAll('[data-withdrawal-reason]').forEach(b => b.addEventListener('click', () => {
+          const hid = document.getElementById('tx-withdrawal-reason');
+          if (hid) hid.value = hid.value === b.dataset.withdrawalReason ? '' : b.dataset.withdrawalReason;
+          panel.querySelectorAll('[data-withdrawal-reason]').forEach(x => {
+            const on = x.dataset.withdrawalReason === (hid ? hid.value : '');
+            x.className = `px-2.5 py-1 rounded-xl text-[11px] font-bold transition ${on ? 'bg-sky-600 text-white' : 'bg-sky-600/10 text-sky-800 dark:text-sky-300 hover:bg-sky-600/20'}`;
+          });
         }));
         const sync = document.getElementById('tx-loan-sync');
         const fields = document.getElementById('tx-loan-fields');
@@ -6332,6 +6471,7 @@
             purpose: r.type === 'expense' ? (r.purpose || '') : '',
             dateYMD: r.dateYMD,
             createdAt: Date.now() + count,
+            fromSavingsAccountId: r.fromSavingsAccountId || '',
           };
           applyTransactionAccountEffect(tx, 1);
           db.transactions.push(tx);
@@ -6806,6 +6946,7 @@
                   r.type = src.type;
                   r.categoryId = src.categoryId;
                   r.quality = src.quality;
+                  r.fromSavingsAccountId = src.fromSavingsAccountId || '';
                   r.reviewed = true;
                   applied++;
                   appliedIds.push(r.id);
@@ -6908,14 +7049,23 @@
         // ---- Controles de la mesa de revisión de cartola ----
         const draft = ui.importDraft;
         if (draft && draft.step === 'review') {
-          const rowId = el.dataset.impToggle || el.dataset.impType || el.dataset.impCat || el.dataset.impToAcc || el.dataset.impTitle || el.dataset.impPurpose;
+          const rowId = el.dataset.impToggle || el.dataset.impType || el.dataset.impCat || el.dataset.impToAcc || el.dataset.impTitle || el.dataset.impPurpose || el.dataset.impFromSav;
           if (rowId) {
             const row = draft.rows.find(r => r.id === rowId);
             if (row) {
               let needsRender = false;
               if (el.dataset.impToggle !== undefined) { row.include = Boolean(el.checked); row.reviewed = true; needsRender = true; }
               if (el.dataset.impType !== undefined) {
-                row.type = el.value;
+                if (el.value === 'savings_withdrawal') {
+                  // V6.8 · Retiro desde ahorro = ingreso con categoría retiro + cuenta origen
+                  row.type = 'income';
+                  row.categoryId = 'cat_ingreso_retiro_ahorro';
+                  row.fromSavingsAccountId = row.fromSavingsAccountId || (db.accounts.find(a => a.type === 'savings') || {}).id || '';
+                  row.quality = '';
+                } else {
+                  row.type = el.value;
+                  row.fromSavingsAccountId = '';
+                }
                 row.reviewed = true;
                 needsRender = true;
                 if (row.type === 'transfer') {
@@ -6924,7 +7074,8 @@
                 }
               }
               // IMP-1 · Categoría/cuenta destino: actualizar sin re-render (no cambia totales)
-              if (el.dataset.impCat !== undefined) { row.categoryId = el.value; row.reviewed = true; markImpRowReviewed(row.id); refreshImpSimilarSlots(row); }
+              if (el.dataset.impCat !== undefined) { row.categoryId = el.value; row.reviewed = true; markImpRowReviewed(row.id); refreshImpSimilarSlots(row); if (row.categoryId === 'cat_ingreso_retiro_ahorro') { row.fromSavingsAccountId = row.fromSavingsAccountId || (db.accounts.find(a => a.type === 'savings') || {}).id || ''; } else { row.fromSavingsAccountId = ''; } }
+              if (el.dataset.impFromSav !== undefined) { row.fromSavingsAccountId = el.value; row.reviewed = true; markImpRowReviewed(row.id); }
               if (el.dataset.impToAcc !== undefined) { row.toAccountId = el.value; row.reviewed = true; markImpRowReviewed(row.id); refreshImpSimilarSlots(row); }
               if (el.dataset.impTitle !== undefined) { row.title = el.value; refreshImpSimilarSlots(row); }
               if (el.dataset.impPurpose !== undefined) { row.purpose = el.value; row.reviewed = true; needsRender = true; }
@@ -7098,6 +7249,7 @@
               purpose: '',
               dateYMD: `${getMonthKey(ui.viewYear, ui.viewMonth)}-${String(day).padStart(2, '0')}`,
               createdAt: Date.now(),
+              fromSavingsAccountId: parsed.fromSavingsAccountId || '',
             };
             db.transactions.push(tx);
             applyTransactionAccountEffect(tx, 1);
@@ -7137,6 +7289,13 @@
             const isGiro = type === 'expense' && Boolean(document.getElementById('tx-is-giro')?.checked);
             const titleRaw = val('tx-title').trim();
             const titleDefaults = { expense: 'Gasto', income: 'Ingreso', savings: 'Ahorro', transfer: 'Traspaso entre cuentas' };
+            // V6.8 · Retiro de ahorro: cuenta origen distinta del destino
+            const fromSavId = document.getElementById('tx-from-savings')?.value || '';
+            if (fromSavId && fromSavId === accountId) {
+              showToast('La cuenta de ahorro origen debe ser distinta a la cuenta destino.', 'error');
+              return;
+            }
+            const withdrawalReason = document.getElementById('tx-withdrawal-reason')?.value || '';
             const tx = {
               id: existing ? existing.id : uid('tx'),
               type,
@@ -7151,6 +7310,8 @@
               purpose: isGiro ? val('tx-purpose').trim() : '',
               dateYMD: val('tx-date') || toYMD(new Date()),
               createdAt: existing ? existing.createdAt : Date.now(),
+              fromSavingsAccountId: categoryId === 'cat_ingreso_retiro_ahorro' ? (fromSavId || existing?.fromSavingsAccountId || '') : '',
+              withdrawalReason: categoryId === 'cat_ingreso_retiro_ahorro' ? (withdrawalReason || existing?.withdrawalReason || '') : '',
             };
             if (existing) {
               const idx = db.transactions.findIndex(t => t.id === existing.id);
