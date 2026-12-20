@@ -3190,6 +3190,16 @@
         const loanRowsHtml = (items, isLent) => items.length === 0
           ? `<div class="p-5 text-center text-xs text-paper-500 dark:text-slate-400">${isLent ? 'Nadie te debe plata.' : 'No le debes a nadie.'}</div>`
           : items.map(rec => loanRow(rec, isLent)).join('<div class="h-px bg-paper-200 dark:bg-slate-800/80 mx-4"></div>');
+        // V6.7 · Pares cruzables: mismo nombre normalizado o mismo saldo exacto
+        const pendLent = (db.receivables || []).filter(r => r && !r.settled && r.status !== 'forgiven' && (r.direction || 'lent') === 'lent');
+        const pendBorrowed = (db.receivables || []).filter(r => r && !r.settled && r.status !== 'forgiven' && r.direction === 'borrowed');
+        const loanRem = r => Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0));
+        const crossPairs = [];
+        for (const l of pendLent) for (const b of pendBorrowed) {
+          const sameName = normalizePersonKey(l.person) !== '' && normalizePersonKey(l.person) === normalizePersonKey(b.person);
+          const sameAmt = Math.round(loanRem(l)) === Math.round(loanRem(b)) && loanRem(l) > 0;
+          if (sameName || sameAmt) crossPairs.push({ l, b, sameName });
+        }
         const personPills = loans.byPerson.length === 0 ? '' : `
           <div class="flex flex-wrap gap-1.5">
             ${loans.byPerson.map(p => `
@@ -3346,6 +3356,11 @@
               </div>
             </div>
             ${personPills}
+            ${crossPairs.length ? `
+            <button type="button" data-cross-loans class="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-violet-600/10 hover:bg-violet-600/15 border border-violet-500/25 text-violet-800 dark:text-violet-300 text-xs font-bold transition">
+              <span>⚡ Cruzar pendientes · ${crossPairs.length} par${crossPairs.length === 1 ? '' : 'es'} con mismo nombre o monto exacto</span>
+              <span>→</span>
+            </button>` : ''}
             <div class="grid sm:grid-cols-2 gap-3">
               <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 overflow-hidden shadow-sm">
                 <div class="px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 border-b border-paper-200 dark:border-slate-800">📤 Me deben (Presté · ${loans.lentItems.length})</div>
@@ -4173,6 +4188,17 @@
                   </div>
 
                   <div data-imp-similar-slot="${row.id}" class="flex justify-end">${similarBtnHtml}</div>
+                  ${(() => {
+                    // V6.7 · Match 1-clic por monto exacto contra préstamos pendientes
+                    if (row.settleLoanId) {
+                      return `<div class="flex justify-end"><span class="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-600/15 border border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">✅ Salda ${esc(row.settleLoanPerson || 'deuda')} <button type="button" data-imp-unsettle-loan="${row.id}" class="hover:text-rose-600 transition">✕</button></span></div>`;
+                    }
+                    if (row.type !== 'expense' && row.type !== 'income') return '';
+                    const dir = row.type === 'expense' ? 'borrowed' : 'lent';
+                    const m = findMatchingPendingLoans(row.amount, dir, row.title)[0];
+                    if (!m) return '';
+                    return `<div class="flex justify-end"><button type="button" data-imp-settle-loan="${row.id}|${m.loan.id}" class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-amber-600/10 text-amber-800 dark:text-amber-300 hover:bg-amber-600/20 border border-amber-500/30 transition">⚡ ${dir === 'borrowed' ? 'Devolver a' : 'Cobrar a'} ${esc(m.loan.person)} (${formatCLP(row.amount)})</button></div>`;
+                  })()}
 
                   <!-- Pregunta automática para Giros de efectivo -->
                   ${row.isCashWithdrawal ? `
@@ -4457,6 +4483,7 @@
                 </div>
               </div>
               <div id="tx-loan-panel"></div>
+              <div id="tx-loan-match-banner"></div>
             ` : `
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -4526,12 +4553,85 @@
         `);
         setTimeout(() => document.getElementById('tx-amount')?.focus(), 40);
         updateTxLoanPanel();
-        document.querySelectorAll('input[name="tx-cat"]').forEach(r => r.addEventListener('change', updateTxLoanPanel));
+        updateLoanMatchBanner();
+        document.querySelectorAll('input[name="tx-cat"]').forEach(r => r.addEventListener('change', () => { updateTxLoanPanel(); updateLoanMatchBanner(); }));
+        const amtEl = document.getElementById('tx-amount');
+        const ttlEl = document.getElementById('tx-title');
+        if (amtEl) amtEl.addEventListener('input', updateLoanMatchBanner);
+        if (ttlEl) ttlEl.addEventListener('input', updateLoanMatchBanner);
+      }
+
+      // V6.7 · Banner 1-clic: coincidencia exacta de monto con préstamo pendiente
+      function updateLoanMatchBanner() {
+        const el = document.getElementById('tx-loan-match-banner');
+        if (!el) return;
+        const type = document.getElementById('tx-type-input')?.value || 'expense';
+        const amt = parseCLPInput(document.getElementById('tx-amount')?.value);
+        const title = document.getElementById('tx-title')?.value || '';
+        const form = document.getElementById('tx-form');
+        const existing = form?.dataset.txId ? db.transactions.find(t => t.id === form.dataset.txId) : null;
+        let dir = null;
+        if (amt > 0 && !(existing && existing.loanMeta)) {
+          if (type === 'expense') dir = 'borrowed';
+          else if (type === 'income') {
+            const cat = document.querySelector('input[name="tx-cat"]:checked')?.value || '';
+            if (cat !== 'cat_ingreso_prestamo' && cat !== 'cat_ingreso_regalo') dir = 'lent';
+          }
+        }
+        const matches = dir ? findMatchingPendingLoans(amt, dir, title) : [];
+        if (!matches.length) { el.innerHTML = ''; return; }
+        const top = matches.slice(0, 3);
+        const chips = top.map(m => `
+          <button type="button" data-apply-exact-loan="${m.loan.id}|${dir}" class="px-3 py-1.5 rounded-xl bg-amber-600/15 hover:bg-amber-600/25 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-[11px] font-bold transition">
+            ⚡ ${dir === 'borrowed' ? 'Devolver a' : 'Cobrar a'} ${esc(m.loan.person)} (${formatCLP(m.remaining)})
+          </button>`).join('');
+        const single = matches.length === 1 ? top[0] : null;
+        el.innerHTML = `
+          <div class="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+              ⚡ Coincide exacto con ${single
+                ? (dir === 'borrowed' ? `lo que debes a <strong>${esc(single.loan.person)}</strong> (${formatCLP(single.remaining)})` : `lo que te debe <strong>${esc(single.loan.person)}</strong> (${formatCLP(single.remaining)})`)
+                : `${matches.length} préstamos pendientes por el mismo monto`}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${single ? `<button type="button" data-apply-exact-loan="${single.loan.id}|${dir}" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold transition">${dir === 'borrowed' ? 'Devolver justo esta' : 'Cobrar justo esta'}</button>` : chips}
+            </div>
+          </div>`;
+      }
+
+      // Aplica una coincidencia exacta: categoría + modo del panel + selección del préstamo
+      function applyExactLoanMatch(loanId, dir) {
+        const loan = (db.receivables || []).find(r => r.id === loanId);
+        if (!loan) return;
+        const catId = dir === 'borrowed' ? 'cat_prestamo' : 'cat_devolucion';
+        const radio = document.querySelector(`input[name="tx-cat"][value="${catId}"]`);
+        if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+        setTimeout(() => {
+          if (dir === 'borrowed') {
+            const repay = document.querySelector('input[name="tx-loan-act"][value="repay"]');
+            if (repay) { repay.checked = true; repay.dispatchEvent(new Event('change', { bubbles: true })); }
+            const paySel = document.getElementById('tx-loan-pay');
+            if (paySel) { paySel.value = loanId; paySel.dispatchEvent(new Event('change', { bubbles: true })); }
+            const lf = document.getElementById('tx-loan-lend-fields');
+            if (lf) lf.classList.add('hidden');
+          } else {
+            const collect = document.getElementById('tx-loan-collect');
+            const refund = document.getElementById('tx-loan-refund');
+            if (collect) collect.value = loanId;
+            if (refund) refund.checked = true;
+          }
+          const t = document.getElementById('tx-title');
+          if (t && !t.value.trim()) t.value = (dir === 'borrowed' ? 'Devolución a ' : 'Pago préstamo de ') + (loan.person || 'persona');
+          const banner = document.getElementById('tx-loan-match-banner');
+          if (banner) {
+            banner.innerHTML = `<div class="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">✓ Listo para ${dir === 'borrowed' ? 'devolver' : 'cobrar'} a ${esc(loan.person)} al guardar</div>`;
+          }
+        }, 60);
       }
 
       // V6.6 · Panel contextual de sincronización movimiento ↔ préstamo
       function getPendingLoans(dir) {
-        return (db.receivables || []).filter(r => r && !r.settled && (r.direction || 'lent') === dir);
+        return (db.receivables || []).filter(r => r && !r.settled && r.status !== 'forgiven' && (r.direction || 'lent') === dir);
       }
       function loanPersonChipsHtml() {
         const people = [...new Set((db.receivables || []).map(r => r.person).filter(Boolean))];
@@ -4539,12 +4639,57 @@
         return `<div class="flex flex-wrap gap-1.5">${people.map(p =>
           `<button type="button" data-loan-person="${esc(p)}" class="px-2.5 py-1 rounded-xl bg-amber-600/10 text-amber-800 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-600/20 transition">👤 ${esc(p)}</button>`).join('')}</div>`;
       }
+      function normalizePersonKey(s) {
+        return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+          .replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+      // V6.7 · Extrae nombre de persona desde descripciones bancarias ("TRANSF. PARA VALE")
+      function extractLoanPersonFromDesc(rawTitle) {
+        let s = String(rawTitle || '').toUpperCase().replace(/\s+/g, ' ').trim();
+        const pref = /^(?:(?:ABONO|PAGO)\s+)?(?:TRANSF(?:ERENCIA)?\.?|TEF|DEP(?:OSITO)?\.?|PAGO\s+A|ABONO\s+(?:A|DE)|COMPRA)\s*(?:DE|DEL|PARA|A|INTERNET|ELECTRONICA|DESDE|HACIA)?\s*/i;
+        for (let i = 0; i < 2; i++) { const t = s.replace(pref, '').trim(); if (t === s) break; s = t; }
+        s = s.replace(/\b\d{5,}\b/g, ' ').replace(/[.,;:()\-/]+/g, ' ').replace(/\s+/g, ' ').trim();
+        s = s.toLowerCase().replace(/(?:^|\s)\S/g, c => c.toUpperCase());
+        if (!s) return 'Persona';
+        // Preferir contacto existente (evita "Valentina" vs "Vale")
+        const key = normalizePersonKey(s);
+        const contacts = [...new Set((db.receivables || []).map(r => r.person).filter(Boolean))];
+        const exact = contacts.find(p => normalizePersonKey(p) === key);
+        if (exact) return exact;
+        const firstKey = normalizePersonKey(s.split(' ')[0]);
+        const byFirst = contacts.find(p => {
+          const pk = normalizePersonKey(p);
+          const pf = normalizePersonKey(p.split(' ')[0]);
+          return pk === firstKey || pf === firstKey
+            || (firstKey.length >= 4 && (pk.startsWith(firstKey) || pf.startsWith(firstKey)));
+        });
+        if (byFirst) return byFirst;
+        return s || 'Persona';
+      }
       function cleanLoanPerson(title) {
-        let s = String(title || '').toUpperCase().replace(/\s+/g, ' ').trim();
-        s = s.replace(/^(TRANSF\.?|TRANSFERENCIA|DEP\.?|DEPOSITO|PAGO|ABONO|GIRO|COMPRA)\s+(DE|DEL|A|POR)?\s*/i, '');
-        s = s.replace(/\b(DESDE|HACIA|PARA)\b.*$/i, '');
-        const words = s.split(' ').filter(w => w.length > 1).slice(0, 3);
-        return words.join(' ') || '';
+        return extractLoanPersonFromDesc(title);
+      }
+      // V6.7 · Busca préstamos pendientes cuyo saldo exacto coincide con el monto
+      function findMatchingPendingLoans(amount, targetDirection, hintText = '') {
+        const amt = Math.round(Number(amount) || 0);
+        if (amt <= 0) return [];
+        const hint = normalizePersonKey(hintText);
+        const hintFirst = normalizePersonKey(String(hintText || '').split(' ')[0]);
+        return getPendingLoans(targetDirection)
+          .map(r => ({ loan: r, remaining: Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0)) }))
+          .filter(x => Math.round(x.remaining) === amt
+            || ((Number(x.loan.paidAmount) || 0) === 0 && Math.round(Number(x.loan.amount) || 0) === amt))
+          .sort((a, b) => {
+            const score = x => {
+              const pk = normalizePersonKey(x.loan.person);
+              const pf = normalizePersonKey(String(x.loan.person || '').split(' ')[0]);
+              if (hint && (pk.includes(hint) || hint.includes(pk) || pf === hintFirst)) return 0;
+              return 1;
+            };
+            const d = score(a) - score(b);
+            if (d) return d;
+            return String(b.loan.dateYMD || '').localeCompare(String(a.loan.dateYMD || ''));
+          });
       }
       function updateTxLoanPanel() {
         const panel = document.getElementById('tx-loan-panel');
@@ -4583,29 +4728,38 @@
             </div>`;
         } else if (type === 'expense' && cat === 'cat_prestamo') {
           const repayOpts = loanOpts(pendingBorrowed, true);
+          // V6.7 · Si el monto coincide exacto con una deuda, pre-seleccionar modo Abono
+          const amtNow = parseCLPInput(document.getElementById('tx-amount')?.value);
+          const ttlNow = document.getElementById('tx-title')?.value || existing?.title || '';
+          const autoMatch = findMatchingPendingLoans(amtNow, 'borrowed', ttlNow)[0];
+          const autoId = autoMatch ? autoMatch.loan.id : '';
           html = `
             <div class="rounded-2xl border border-teal-500/30 bg-teal-500/10 px-3.5 py-3 space-y-2">
               <div class="text-xs font-bold text-teal-800 dark:text-teal-300">🤝 Vincular con préstamo</div>
               <label class="flex items-center gap-2 text-xs font-semibold text-paper-700 dark:text-slate-200 cursor-pointer">
-                <input type="radio" name="tx-loan-act" value="lend" checked class="accent-teal-600" /> 📤 Presté plata (Me deben)
+                <input type="radio" name="tx-loan-act" value="lend" ${autoId ? '' : 'checked'} class="accent-teal-600" /> 📤 Presté plata (Me deben)
               </label>
               ${pendingBorrowed.length ? `
               <label class="flex items-center gap-2 text-xs font-semibold text-paper-700 dark:text-slate-200 cursor-pointer">
-                <input type="radio" name="tx-loan-act" value="repay" class="accent-teal-600" /> ✅ Abono / devolución de préstamo
+                <input type="radio" name="tx-loan-act" value="repay" ${autoId ? 'checked' : ''} class="accent-teal-600" /> ✅ Abono / devolución de préstamo
               </label>
-              <select id="tx-loan-pay" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-teal-500/30 text-xs font-semibold">${repayOpts}</select>` : ''}
-              <div id="tx-loan-lend-fields" class="space-y-2">
+              <select id="tx-loan-pay" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-teal-500/30 text-xs font-semibold ${autoId ? '' : 'hidden'}">${repayOpts.replace(`value="${autoId}"`, `value="${autoId}" selected`)}</select>` : ''}
+              <div id="tx-loan-lend-fields" class="space-y-2 ${autoId ? 'hidden' : ''}">
                 <input id="tx-loan-person" type="text" maxlength="40" value="${personVal}" placeholder="¿A quién le prestaste?" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-teal-500/30 text-xs font-semibold" />
                 ${chips}
               </div>
             </div>`;
         } else if (type === 'income' && cat === 'cat_devolucion' && pendingLent.length) {
+          const amtNow2 = parseCLPInput(document.getElementById('tx-amount')?.value);
+          const ttlNow2 = document.getElementById('tx-title')?.value || existing?.title || '';
+          const autoLent = findMatchingPendingLoans(amtNow2, 'lent', ttlNow2)[0];
+          const autoLentId = autoLent ? autoLent.loan.id : '';
           html = `
             <div class="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-3 space-y-2">
               <label class="flex items-center gap-2 text-xs font-semibold text-paper-700 dark:text-slate-200 cursor-pointer">
-                <input type="checkbox" id="tx-loan-refund" class="w-4 h-4 accent-sky-600" /> ¿Es pago de alguien que te debía?
+                <input type="checkbox" id="tx-loan-refund" ${autoLentId ? 'checked' : ''} class="w-4 h-4 accent-sky-600" /> ¿Es pago de alguien que te debía?
               </label>
-              <select id="tx-loan-collect" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-sky-500/30 text-xs font-semibold">${loanOpts(pendingLent, false)}</select>
+              <select id="tx-loan-collect" class="w-full px-3 py-2 rounded-xl bg-paper-50 dark:bg-obsidian-900 border border-sky-500/30 text-xs font-semibold">${loanOpts(pendingLent, false).replace(`value="${autoLentId}"`, `value="${autoLentId}" selected`)}</select>
             </div>`;
         }
         panel.innerHTML = html;
@@ -4739,6 +4893,53 @@
         saveDB();
         renderApp();
         showToast('Préstamo perdonado como regalo 🎁');
+      }
+
+      // V6.7 · Modal para cruzar préstamos lent/borrowed que se compensan entre sí
+      function openCrossLoansModal() {
+        const accent = getAccent();
+        const pendLent = (db.receivables || []).filter(r => r && !r.settled && r.status !== 'forgiven' && (r.direction || 'lent') === 'lent');
+        const pendBorrowed = (db.receivables || []).filter(r => r && !r.settled && r.status !== 'forgiven' && r.direction === 'borrowed');
+        const loanRem = r => Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0));
+        const pairs = [];
+        for (const l of pendLent) for (const b of pendBorrowed) {
+          const sameName = normalizePersonKey(l.person) !== '' && normalizePersonKey(l.person) === normalizePersonKey(b.person);
+          const sameAmt = Math.round(loanRem(l)) === Math.round(loanRem(b)) && loanRem(l) > 0;
+          if (sameName || sameAmt) pairs.push({ l, b, sameName });
+        }
+        if (!pairs.length) { showToast('No hay pares cruzables pendientes.', 'error'); return; }
+        openModal(`
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">⚡ Cruzar préstamos pendientes</h3>
+            <button type="button" data-action="close-modal" class="p-2 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-500">✕</button>
+          </div>
+          <p class="text-xs text-paper-500 dark:text-slate-400 mb-3">Marca un par como compensado: se saldan mutuamente sin mover cuentas bancarias.</p>
+          <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+            ${pairs.map(p => `
+              <div class="flex items-center justify-between gap-2 rounded-2xl border border-paper-300/70 dark:border-slate-700 bg-paper-100/60 dark:bg-obsidian-800/60 px-3 py-2.5">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-paper-900 dark:text-white truncate">📤 ${esc(p.l.person || 'Persona')} te debe ${formatCLP(loanRem(p.l))}</div>
+                  <div class="text-[11px] text-amber-700 dark:text-amber-400 font-semibold truncate">📥 Tú debes a ${esc(p.b.person || 'Persona')} ${formatCLP(loanRem(p.b))}${p.sameName ? ' · mismo nombre' : ' · mismo monto'}</div>
+                </div>
+                <button type="button" data-compensate-pair="${p.l.id}|${p.b.id}" class="shrink-0 px-3 py-1.5 rounded-xl ${accent.bg} ${accent.bgHover} ${accent.invertBtnText || 'text-white'} text-[11px] font-extrabold transition">Cruzar ⚡</button>
+              </div>`).join('')}
+          </div>
+        `);
+      }
+      function compensateLoanPair(lentId, borrowedId) {
+        const l = (db.receivables || []).find(r => r.id === lentId);
+        const b = (db.receivables || []).find(r => r.id === borrowedId);
+        if (!l || !b || l.settled || b.settled) return;
+        for (const r of [l, b]) {
+          r.settled = true;
+          r.status = 'compensated';
+          r.compensatedAt = Date.now();
+          r.paidAmount = Math.max(Number(r.paidAmount) || 0, Number(r.amount) || 0);
+        }
+        saveDB();
+        renderApp();
+        closeModal();
+        showToast('Préstamos cruzados y saldados ⚡');
       }
 
       // MODAL: Configurar Presupuesto e Ingreso Estimado
@@ -6134,8 +6335,17 @@
           };
           applyTransactionAccountEffect(tx, 1);
           db.transactions.push(tx);
+          // V6.7 · Fila importada marcada para saldar préstamo exacto: abono directo, sin duplicar deuda
+          if (r.settleLoanId) {
+            const loan = (db.receivables || []).find(x => x.id === r.settleLoanId);
+            if (loan && !loan.settled) {
+              const isB = loan.direction === 'borrowed';
+              loan.paidAmount = (Number(loan.paidAmount) || 0) + tx.amount;
+              if (loan.paidAmount >= (Number(loan.amount) || 0)) loan.settled = true;
+              tx.loanMeta = { loanId: loan.id, action: isB ? 'repay' : 'collect', appliedAmount: tx.amount };
+            }
           // V6.6 · Préstamo/regalo importado: crea la deuda vinculada sin duplicar movimientos
-          if (!r.isCashWithdrawal && (tx.categoryId === 'cat_ingreso_prestamo' || tx.categoryId === 'cat_prestamo')) {
+          } else if (!r.isCashWithdrawal && (tx.categoryId === 'cat_ingreso_prestamo' || tx.categoryId === 'cat_prestamo')) {
             const isB = tx.categoryId === 'cat_ingreso_prestamo';
             const person = cleanLoanPerson(tx.title) || 'Persona';
             const rec = {
@@ -6414,6 +6624,36 @@
         // F4-2 · Botones de préstamos entre personas
         if (ds.settleLoan) { openCollectReceivableModal(ds.settleLoan); return; }
         if (ds.editLoan) { openReceivableModal(ds.editLoan); return; }
+        if (ds.applyExactLoan) { applyExactLoanMatch(...String(ds.applyExactLoan).split('|')); return; }
+        if (ds.impSettleLoan) {
+          const [rowId, loanId] = String(ds.impSettleLoan).split('|');
+          const row = ui.importDraft?.rows.find(r => r.id === rowId);
+          const loan = (db.receivables || []).find(r => r.id === loanId);
+          if (row && loan) {
+            row.categoryId = loan.direction === 'borrowed' ? 'cat_prestamo' : 'cat_devolucion';
+            row.settleLoanId = loan.id;
+            row.settleLoanPerson = loan.person || 'Persona';
+            row.reviewed = true;
+            markImpRowReviewed(row.id);
+            el.outerHTML = `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-600/15 border border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">✅ Salda ${loan.direction === 'borrowed' ? 'deuda con' : 'préstamo de'} ${esc(row.settleLoanPerson)} <button type="button" data-imp-unsettle-loan="${row.id}" class="hover:text-rose-600 transition">✕</button></span>`;
+          }
+          return;
+        }
+        if (ds.impUnsettleLoan) {
+          const row = ui.importDraft?.rows.find(r => r.id === ds.impUnsettleLoan);
+          if (row) {
+            row.settleLoanId = ''; row.settleLoanPerson = ''; row.reviewed = true;
+            markImpRowReviewed(row.id);
+            renderImportCartolaModal();
+          }
+          return;
+        }
+        if (ds.crossLoans) { openCrossLoansModal(); return; }
+        if (ds.compensatePair) {
+          const [lid, bid] = String(ds.compensatePair).split('|');
+          compensateLoanPair(lid, bid);
+          return;
+        }
         if (ds.forgiveLoan) {
           const rec = (db.receivables || []).find(r => r.id === ds.forgiveLoan);
           if (rec && !rec.settled) {
@@ -6619,7 +6859,7 @@
       }
 
       document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-forgive-loan],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level]');
+        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-forgive-loan],[data-apply-exact-loan],[data-imp-settle-loan],[data-imp-unsettle-loan],[data-cross-loans],[data-compensate-pair],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level]');
         if (!el) return;
         const action = el.dataset.action;
         if (action) {
