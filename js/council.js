@@ -310,7 +310,7 @@
     const stanceCounts = { aprobado: 0, precaucion: 0, rechazo: 0 };
     advisors.forEach(a => stanceCounts[a.stance] = (stanceCounts[a.stance] || 0) + 1);
     const topStance = Object.keys(stanceCounts).reduce((a, b) => stanceCounts[a] > stanceCounts[b] ? a : b);
-    const keyAgreement = `${topStance.charAt(0).toUpperCase() + topStance.slice(1)} (${stanceCounts[topStance] de 5)`;
+    const keyAgreement = `${topStance.charAt(0).toUpperCase() + topStance.slice(1)} (${stanceCounts[topStance]} de 5)`;
 
     const highestScoring = advisors.reduce((a, b) => a.score > b.score ? a : b);
     const lowestScoring = advisors.reduce((a, b) => a.score < b.score ? a : b);
@@ -692,7 +692,14 @@ Por favor, genera tu análisis siguiendo estrictamente este protocolo. Responde 
       // Action handlers
       document.getElementById('cn-create-goal')?.addEventListener('click', () => {
         bridge.closeModal();
-        bridge.openGoalModal({ title: question, targetAmount: amount });
+        const goalModal = document.getElementById('goal-form');
+        if (goalModal) {
+          const nameInput = goalModal.querySelector('#goal-name');
+          const targetInput = goalModal.querySelector('#goal-target');
+          if (nameInput) nameInput.value = question;
+          if (targetInput) targetInput.value = amount.toLocaleString('es-CL');
+        }
+        bridge.openGoalModal();
       });
 
       document.getElementById('cn-copy-prompt')?.addEventListener('click', () => {
