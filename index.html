@@ -3640,30 +3640,30 @@
               <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-3">
                 <div class="flex items-center justify-between text-xs mb-1">
                   <span class="font-semibold text-paper-700 dark:text-slate-300">70% Esenciales</span>
-                  <span class="font-bold tabular-nums ${metrics.essentialsOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatCLP(metrics.actualEssentials)} / ${formatCLP(metrics.targetEssentials)}</span>
+                  <span class="font-bold tabular-nums ${metrics.essentialsOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}" data-anim-num="${metrics.actualEssentials}" data-anim-text="${formatCLP(metrics.actualEssentials)} / ${formatCLP(metrics.targetEssentials)}">${formatCLP(metrics.actualEssentials)} / ${formatCLP(metrics.targetEssentials)}</span>
                 </div>
                 <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
-                  <div class="h-full rounded-full transition-all" style="width:${essentialsPct}%; background:${metrics.essentialsOk ? '#059669' : '#e11d48'}"></div>
+                  <div class="h-full rounded-full transition-all" data-rule-bar style="width:0%; background:${metrics.essentialsOk ? '#059669' : '#e11d48'}" data-target-width="${essentialsPct}%"></div>
                 </div>
                 <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${metrics.essentialsOk ? '✓ Dentro del límite' : '⚠️ Excedido'}</div>
               </div>
               <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-3">
                 <div class="flex items-center justify-between text-xs mb-1">
                   <span class="font-semibold text-paper-700 dark:text-slate-300">20% Gustitos</span>
-                  <span class="font-bold tabular-nums ${metrics.wantsOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatCLP(metrics.actualWants)} / ${formatCLP(metrics.targetWants)}</span>
+                  <span class="font-bold tabular-nums ${metrics.wantsOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}" data-anim-num="${metrics.actualWants}" data-anim-text="${formatCLP(metrics.actualWants)} / ${formatCLP(metrics.targetWants)}">${formatCLP(metrics.actualWants)} / ${formatCLP(metrics.targetWants)}</span>
                 </div>
                 <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
-                  <div class="h-full rounded-full transition-all" style="width:${wantsPct}%; background:${metrics.wantsOk ? '#059669' : '#e11d48'}"></div>
+                  <div class="h-full rounded-full transition-all" data-rule-bar style="width:0%; background:${metrics.wantsOk ? '#059669' : '#e11d48'}" data-target-width="${wantsPct}%"></div>
                 </div>
                 <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${metrics.wantsOk ? '✓ Dentro del límite' : '⚠️ Excedido'}</div>
               </div>
               <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-3">
                 <div class="flex items-center justify-between text-xs mb-1">
                   <span class="font-semibold text-paper-700 dark:text-slate-300">10% Ahorro / Inversión</span>
-                  <span class="font-bold tabular-nums ${metrics.investOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${formatCLP(metrics.actualMonthlySaved)} / ${formatCLP(metrics.targetInvestMonthly)}</span>
+                  <span class="font-bold tabular-nums ${metrics.investOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}" data-anim-num="${metrics.actualMonthlySaved}" data-anim-text="${formatCLP(metrics.actualMonthlySaved)} / ${formatCLP(metrics.targetInvestMonthly)}">${formatCLP(metrics.actualMonthlySaved)} / ${formatCLP(metrics.targetInvestMonthly)}</span>
                 </div>
                 <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
-                  <div class="h-full rounded-full transition-all" style="width:${investPct}%; background:${metrics.investOk ? '#059669' : '#f59e0b'}"></div>
+                  <div class="h-full rounded-full transition-all" data-rule-bar style="width:0%; background:${metrics.investOk ? '#059669' : '#f59e0b'}" data-target-width="${investPct}%"></div>
                 </div>
                 <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${metrics.investOk ? '✓ Meta cumplida' : '⚠️ Falta para la meta'}</div>
               </div>
@@ -3671,9 +3671,14 @@
             <div class="mt-4 pt-3 border-t border-paper-200 dark:border-slate-700">
               <div class="text-[11px] font-semibold text-paper-500 dark:text-slate-400 mb-2">Ideal 70/20/10 vs Real</div>
               <div class="flex h-3 rounded-full overflow-hidden bg-paper-200 dark:bg-obsidian-700">
-                <div class="h-full bg-emerald-600" style="width:${Math.min(70, essentialsPct)}%"></div>
-                <div class="h-full bg-amber-500" style="width:${Math.min(20, wantsPct)}%"></div>
-                <div class="h-full bg-blue-600" style="width:${Math.min(10, investPct)}%"></div>
+                <div class="h-full bg-emerald-600" data-rule-bar data-target-width="${Math.min(70, essentialsPct)}%" style="width:0%; transition: width 900ms cubic-bezier(0.22,1,0.36,1) 0ms"></div>
+                <div class="h-full bg-amber-500" data-rule-bar data-target-width="${Math.min(20, wantsPct)}%" style="width:0%; transition: width 900ms cubic-bezier(0.22,1,0.36,1) 90ms"></div>
+                <div class="h-full bg-blue-600" data-rule-bar data-target-width="${Math.min(10, investPct)}%" style="width:0%; transition: width 900ms cubic-bezier(0.22,1,0.36,1) 180ms"></div>
+              </div>
+              <div class="flex justify-between text-[9px] text-paper-400 dark:text-slate-500 mt-1">
+                <span>Esenciales ${essentialsPct}%</span>
+                <span>Gustitos ${wantsPct}%</span>
+                <span>Ahorro ${investPct}%</span>
               </div>
             </div>
           </div>
@@ -3716,11 +3721,11 @@
           <div class="rounded-3xl bg-sky-600/10 border border-sky-500/20 p-5">
             <h3 class="text-sm font-bold text-sky-900 dark:text-sky-200 mb-3">📐 Tus 5 Fórmulas con S = ${formatCLP(S)}</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Libertad financiera</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetFreedom)}</span></div>
-              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Mínimo a invertir/mes</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetInvestMonthly)}</span></div>
-              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Fondo de emergencia</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetEmergency)}</span></div>
-              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Máximo gustitos/mes</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetWants)}</span></div>
-              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Máximo esenciales/mes</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetEssentials)}</span></div>
+              <div class="flex justify-between items-center"><span class="text-paper-600 dark:text-slate-400">Libertad financiera (S × 300)</span><span class="font-bold text-paper-900 dark:text-white tabular-nums" data-anim-num="${metrics.targetFreedom}">${formatCLP(metrics.targetFreedom)}</span></div>
+              <div class="flex justify-between items-center"><span class="text-paper-600 dark:text-slate-400">Mínimo a invertir/mes (S × 0.1)</span><span class="font-bold text-paper-900 dark:text-white tabular-nums" data-anim-num="${metrics.targetInvestMonthly}">${formatCLP(metrics.targetInvestMonthly)}</span></div>
+              <div class="flex justify-between items-center"><span class="text-paper-600 dark:text-slate-400">Fondo de emergencia (S × 6)</span><span class="font-bold text-paper-900 dark:text-white tabular-nums" data-anim-num="${metrics.targetEmergency}">${formatCLP(metrics.targetEmergency)}</span></div>
+              <div class="flex justify-between items-center"><span class="text-paper-600 dark:text-slate-400">Máximo gustitos/mes (S × 0.2)</span><span class="font-bold text-paper-900 dark:text-white tabular-nums" data-anim-num="${metrics.targetWants}">${formatCLP(metrics.targetWants)}</span></div>
+              <div class="flex justify-between items-center"><span class="text-paper-600 dark:text-slate-400">Máximo esenciales/mes (S × 0.7)</span><span class="font-bold text-paper-900 dark:text-white tabular-nums" data-anim-num="${metrics.targetEssentials}">${formatCLP(metrics.targetEssentials)}</span></div>
             </div>
           </div>
         ` : '';
@@ -3742,6 +3747,45 @@
 
             <!-- Sección C: Largo Plazo -->
             ${longTermHtml}
+
+            <!-- Sección D: Historial de cumplimiento (6 meses) -->
+            ${(() => {
+              const now = new Date();
+              const months = [];
+              for (let i = 5; i >= 0; i--) {
+                const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                months.push({ y: d.getFullYear(), m: d.getMonth() });
+              }
+              const items = months.map(({ y, m }) => {
+                const met = getSavingsRuleMetrics(y, m);
+                const S_m = met.S || 0;
+                const passed = met.monthlyPassedCount || 0;
+                const dots = [
+                  met.essentialsOk ? 'bg-emerald-500' : 'bg-rose-500',
+                  met.wantsOk ? 'bg-emerald-500' : 'bg-rose-500',
+                  met.investOk ? 'bg-emerald-500' : 'bg-amber-500',
+                ];
+                const monthShort = MONTHS_ES[m].substring(0, 3);
+                const yearShort = String(y).slice(2);
+                const scoreClass = passed === 3 ? 'text-emerald-600 dark:text-emerald-400' : passed === 2 ? 'text-amber-600 dark:text-amber-400' : 'text-paper-500 dark:text-slate-400';
+                return `
+                  <button type="button" data-goto-month="${y}-${m}" class="flex-1 min-w-0 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/60 dark:border-slate-700 p-2.5 text-center hover:border-${accent.border} transition group" title="${MONTHS_ES[m]} ${y}: ${passed}/3 · Sueldo ${S_m > 0 ? formatCLP(S_m) : 'sin registrar'}">
+                    <div class="text-[10px] font-bold text-paper-500 dark:text-slate-400 uppercase">${monthShort} '${yearShort}</div>
+                    <div class="text-[9px] text-paper-400 dark:text-slate-500 mt-0.5 truncate">${S_m > 0 ? formatCLP(S_m) : 'Sin sueldo'}</div>
+                    <div class="flex justify-center gap-1 mt-1.5">
+                      ${dots.map(c => `<span class="w-1.5 h-1.5 rounded-full ${c}"></span>`).join('')}
+                    </div>
+                    <div class="text-[10px] font-extrabold ${scoreClass} mt-1">${passed}/3 ${passed === 3 ? '✓' : ''}</div>
+                  </button>
+                `;
+              }).join('');
+              return `
+                <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-4 shadow-sm">
+                  <h3 class="text-xs font-bold text-paper-700 dark:text-slate-300 mb-3">Historial de cumplimiento (últimos 6 meses)</h3>
+                  <div class="grid grid-cols-6 gap-1.5">${items}</div>
+                </div>
+              `;
+            })()}
 
             <!-- Fórmulas -->
             ${formulasHtml}
@@ -4491,6 +4535,20 @@
         // V6.5: llenado de barras de meta + entrada suave de meta recién creada
         if (window.ARDEVA_MOTION && ui.activeTab === 'metas') {
           window.ARDEVA_MOTION.goalEntrances(main);
+        }
+        // V7.4: barras de regla de ahorro animadas 0% → target%
+        if (window.ARDEVA_MOTION && ui.activeTab === 'regla') {
+          const bars = main.querySelectorAll('[data-rule-bar]');
+          const ts = window.ARDEVA_MOTION.getTimeScale();
+          if (bars.length && ts > 0) {
+            bars.forEach((bar, i) => {
+              const target = bar.dataset.targetWidth || '0%';
+              bar.style.transition = `width ${Math.round(900 * ts)}ms cubic-bezier(0.22,1,0.36,1) ${Math.round(i * 90 * ts)}ms`;
+              requestAnimationFrame(() => { requestAnimationFrame(() => { bar.style.width = target; }); });
+            });
+          } else {
+            bars.forEach(bar => { bar.style.width = bar.dataset.targetWidth || '0%'; });
+          }
         }
         // V6.9: atmósfera roja full-page cuando el presupuesto está reventado (al final: DOM listo para el shockwave)
         syncBudgetExplodedBody();
@@ -7047,6 +7105,17 @@
             if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.showMonthBanner(MONTHS_ES[ui.viewMonth] + ' ' + ui.viewYear);
             break;
           }
+          case 'goto-month': {
+            const raw = (el.closest('[data-goto-month]')?.getAttribute('data-goto-month') || '').trim();
+            const parts = raw.split('-').map(Number);
+            if (parts.length === 2 && isFinite(parts[0]) && isFinite(parts[1])) {
+              ui.viewYear = parts[0];
+              ui.viewMonth = parts[1];
+              renderApp();
+              if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.showMonthBanner(MONTHS_ES[ui.viewMonth] + ' ' + ui.viewYear);
+            }
+            break;
+          }
           case 'ask-clear-demo':
             openResetRealModal();
             break;
@@ -7473,6 +7542,17 @@
         }
         if (ds.toggleJob) { toggleJobActive(ds.toggleJob); return; }
         if (ds.paySalary) { openPaySalaryModal(ds.paySalary); return; }
+        if (ds.gotoMonth) {
+          const raw = ds.gotoMonth || '';
+          const parts = raw.split('-').map(Number);
+          if (parts.length === 2 && isFinite(parts[0]) && isFinite(parts[1])) {
+            ui.viewYear = parts[0];
+            ui.viewMonth = parts[1];
+            renderApp();
+            if (window.ARDEVA_MOTION) window.ARDEVA_MOTION.showMonthBanner(MONTHS_ES[ui.viewMonth] + ' ' + ui.viewYear);
+          }
+          return;
+        }
         if (ds.summaryUnfocus) { ui.focusedSummaryCatId = null; renderApp(); return; }
         if (ds.motionLevel) {
           const lv = ds.motionLevel;
@@ -7486,7 +7566,7 @@
       }
 
       document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-forgive-loan],[data-apply-exact-loan],[data-imp-settle-loan],[data-imp-unsettle-loan],[data-cross-loans],[data-compensate-pair],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level],[data-add-job],[data-edit-job],[data-delete-job],[data-toggle-job],[data-pay-salary]');
+        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-forgive-loan],[data-apply-exact-loan],[data-imp-settle-loan],[data-imp-unsettle-loan],[data-cross-loans],[data-compensate-pair],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level],[data-add-job],[data-edit-job],[data-delete-job],[data-toggle-job],[data-pay-salary],[data-goto-month]');
         if (!el) return;
         const action = el.dataset.action;
         if (action) {

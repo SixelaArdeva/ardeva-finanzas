@@ -646,6 +646,66 @@
         }, 2020);
       }
 
+      // ==================== REGLA DE AHORRO (~2000ms) ====================
+      else if (nextTab === 'regla') {
+        // V7.4 · Intro: 3 cápsulas 70/20/10 → REGLA DE AHORRO → reveal
+        const segs = [
+          { pct: 70, color: '#38BDF8', x: 10, w: 126, label: '70%' },
+          { pct: 20, color: '#F59E0B', x: 150, w: 36, label: '20%' },
+          { pct: 10, color: '#10B981', x: 198, w: 18, label: '10%' },
+        ];
+        wrap.innerHTML = `
+          <svg viewBox="0 0 260 120" width="260" height="120" style="overflow:visible">
+            ${segs.map(s => `
+              <rect class="rg-seg" x="${s.x}" y="42" width="${s.w}" height="22" rx="11" fill="${s.color}" opacity="0"/>
+              <text class="rg-lbl" x="${s.x + s.w / 2}" y="30" text-anchor="middle" font-family="'Inter',sans-serif" font-size="13" font-weight="700" fill="${ink}" opacity="0">${s.label}</text>
+            `).join('')}
+            <g class="rg-title" opacity="0">
+              <text x="130" y="92" text-anchor="middle" font-family="'Orbitron','Inter',sans-serif" font-size="22" font-weight="800" letter-spacing="4" fill="${ink}">REGLA DE AHORRO</text>
+            </g>
+          </svg>`;
+
+        const segEls = stage.querySelectorAll('.rg-seg');
+        const lblEls = stage.querySelectorAll('.rg-lbl');
+        const titleG = stage.querySelector('.rg-title');
+
+        // Fase 1 (0-900): cápsulas aparecen y labels suben
+        segEls.forEach((el, i) => {
+          anim(el, [
+            { opacity: 0, transform: 'scaleX(0)' },
+            { opacity: 1, transform: 'scaleX(1)' }
+          ], { duration: 600 * scale, delay: i * 120 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+          el.style.transformBox = 'fill-box';
+          el.style.transformOrigin = 'left center';
+        });
+        lblEls.forEach((el, i) => {
+          anim(el, [
+            { opacity: 0, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ], { duration: 500 * scale, delay: 200 * scale + i * 120 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+          el.style.transformBox = 'fill-box';
+          el.style.transformOrigin = 'center bottom';
+        });
+
+        // Fase 2 (900-1550): título emerge
+        later(() => {
+          anim(titleG, [
+            { opacity: 0, transform: 'translateY(14px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ], { duration: 650 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+        }, 900);
+
+        // Fase 3 (1550-2000): fade reveal de la pestaña
+        later(() => {
+          doSwap();
+          anim(wrap, [
+            { opacity: 1, transform: 'translateY(0px)' },
+            { opacity: 0, transform: 'translateY(-24px)' }
+          ], { duration: 450 * scale, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+          later(finish, 500);
+        }, 1550);
+      }
+
       // ==================== METAS Y CONFIGURACIÓN (~1950ms) ====================
       else if (nextTab === 'metas') {
         // V6.4 · Engranajes engranados: trapezoides reales, dist. centros 49.7px > rTip1+rRoot2 (46.5) → cero colisión, dientes entrelazados

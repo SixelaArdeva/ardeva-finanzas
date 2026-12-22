@@ -4,11 +4,12 @@
 
   window.ARDEVA_VERSION = {
     major: 7,
-    fix: 3,
-    tag: 'v7 · fix 7.3',
-    shortTag: 'v7.3',
+    fix: 4,
+    tag: 'v7 · fix 7.4',
+    shortTag: 'v7.4',
     updatedAt: '22 dic 2026',
     changelog: [
+      { ver: 'v7 · fix 7.4', summary: 'Intro animada de Regla de Ahorro (cápsulas 70/20/10 + título REGLA DE AHORRO), barras de cumplimiento animadas 0%→target% con stagger, odómetros en fórmulas, historial de 6 meses con pills clickeables y tooltips.' },
       { ver: 'v7 · fix 7.3', summary: 'Pestaña Regla de Ahorro (70/20/10): perfil laboral con sueldo esperado/real, registro 1-clic de pago de sueldo, 5 fórmulas financieras (libertad S×300, emergencia S×6, inversión S×0.1, gustitos S×0.2, esenciales S×0.7), cumplimiento mensual vs real, largo plazo (emergencia/libertad) y conexión viva con Consejo Financiero.' },
       { ver: 'v7 · fix 7.2', summary: 'Fix raíz de carga del Consejo Financiero: error de sintaxis en template literal de Peer Review que impedía inicializar window.ARDEVA_COUNCIL + creación de meta prefilled funcionando correctamente.' },
       { ver: 'v7 · fix 7.1', summary: 'Consejo Financiero ARDEVA (5 asesores independientes, peer review, veredicto del presidente, simulador de impacto real, exportador de prompt anónimo para LLM Council e historial de veredictos).' },
