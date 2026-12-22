@@ -65,6 +65,19 @@
     const totalCost = amount + totalInterestCost;
     const workDaysCost = snap.salaryRule && snap.salaryRule.effectiveSalary > 0 ? Number(((totalCost / snap.salaryRule.effectiveSalary) * 22).toFixed(1)) : null;
 
+    // V7.3 · Usar savingsRule si salaryRule no existe
+    const salaryRule = snap.salaryRule || (snap.savingsRule ? {
+      effectiveSalary: snap.savingsRule.S,
+      salaryMode: snap.savingsRule.salaryMode,
+      essentialsSpent: snap.savingsRule.actualEssentials,
+      essentialsCap: snap.savingsRule.targetEssentials,
+      wantsSpent: snap.savingsRule.actualWants,
+      wantsCap: snap.savingsRule.targetWants,
+      monthlySaved: snap.savingsRule.actualMonthlySaved,
+      investGoal: snap.savingsRule.targetInvestMonthly,
+      emergencyMonthsCovered: snap.savingsRule.emergencyMonthsCovered,
+    } : null);
+
     return {
       immediateCashHit,
       savingsHit,
@@ -133,6 +146,18 @@
     }
     advisors.push(contrarian);
 
+    const salaryRule = snap.salaryRule || (snap.savingsRule ? {
+      effectiveSalary: snap.savingsRule.S,
+      salaryMode: snap.savingsRule.salaryMode,
+      essentialsSpent: snap.savingsRule.actualEssentials,
+      essentialsCap: snap.savingsRule.targetEssentials,
+      wantsSpent: snap.savingsRule.actualWants,
+      wantsCap: snap.savingsRule.targetWants,
+      monthlySaved: snap.savingsRule.actualMonthlySaved,
+      investGoal: snap.savingsRule.targetInvestMonthly,
+      emergencyMonthsCovered: snap.savingsRule.emergencyMonthsCovered,
+    } : null);
+
     // 2. Primeros Principios (first_principles)
     const firstPrinciples = {
       id: 'first_principles',
@@ -165,7 +190,7 @@
       firstPrinciples.score = 90;
       firstPrinciples.body += ' Si es una inversión con retorno esperado, el costo en tiempo puede ser una inversión en ti mismo.';
     }
-    if (snap.salaryRule && snap.salaryRule.wantsCap > 0) {
+    if (salaryRule && salaryRule.wantsCap > 0) {
       const newWantsPct = impact.newWantsPctOfSalary;
       if (newWantsPct > 20) {
         firstPrinciples.score = Math.min(firstPrinciples.score, 50);
@@ -399,9 +424,9 @@ MI CONTEXTO FINANCIERO (todos los números son reales del mes actual):
 - Debo devolver (préstamos pendientes): ${formatCLP(snap.loansSummary.totalToRepay)}
 - Deudas formales: ${formatCLP(snap.loansSummary.formalDebts)}
 - Balance Real (Activos - Deudas): ${formatCLP(snap.realBalance)}
-- Sueldo efectivo: ${snap.salaryRule ? formatCLP(snap.salaryRule.effectiveSalary) : 'No disponible'}
-- Regla 70/20/10 (gastos esenciales, gustitos, inversión): ${snap.salaryRule ? `Esenciales ${formatCLP(snap.salaryRule.essentialsSpent)}/${formatCLP(snap.salaryRule.essentialsCap)}, Gustitos ${formatCLP(snap.salaryRule.wantsSpent)}/${formatCLP(snap.salaryRule.wantsCap)}, Inversión ${formatCLP(snap.salaryRule.monthlySaved)}/${formatCLP(snap.salaryRule.investGoal)}` : 'No disponible'}
-- Meses de emergencia cubiertos: ${snap.salaryRule ? snap.salaryRule.emergencyMonthsCovered.toFixed(1) : 'No disponible'}
+- Sueldo efectivo: ${snap.salaryRule || snap.savingsRule ? formatCLP((snap.salaryRule || snap.savingsRule).effectiveSalary || snap.savingsRule.S) : 'No disponible'}
+- Regla 70/20/10 (gastos esenciales, gustitos, inversión): ${(snap.salaryRule || snap.savingsRule) ? `Esenciales ${formatCLP((snap.salaryRule || snap.savingsRule).essentialsSpent || snap.savingsRule.actualEssentials)}/${formatCLP((snap.salaryRule || snap.savingsRule).essentialsCap || snap.savingsRule.targetEssentials)}, Gustitos ${formatCLP((snap.salaryRule || snap.savingsRule).wantsSpent || snap.savingsRule.actualWants)}/${formatCLP((snap.salaryRule || snap.savingsRule).wantsCap || snap.savingsRule.targetWants)}, Inversión ${formatCLP((snap.salaryRule || snap.savingsRule).monthlySaved || snap.savingsRule.actualMonthlySaved)}/${formatCLP((snap.salaryRule || snap.savingsRule).investGoal || snap.savingsRule.targetInvestMonthly)}` : 'No disponible'}
+- Meses de emergencia cubiertos: ${(snap.salaryRule || snap.savingsRule) ? (snap.salaryRule || snap.savingsRule).emergencyMonthsCovered.toFixed(1) : 'No disponible'}
 - Metas activas: ${snap.goalsCount} (objetivo total: ${formatCLP(snap.totalGoalsTarget)})
 
 MI DECISIÓN:

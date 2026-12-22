@@ -214,7 +214,7 @@
 
     <!-- BARRA DE NAVEGACIÓN INFERIOR (SOLO MÓVIL < lg) -->
     <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-50/95 dark:bg-obsidian-900/95 backdrop-blur-md border-t border-paper-300/70 dark:border-slate-800/80 px-2 py-2" aria-label="Navegación móvil">
-      <div id="mobile-nav-items" class="max-w-lg mx-auto grid grid-cols-5 gap-1">
+      <div id="mobile-nav-items" class="max-w-lg mx-auto grid grid-cols-6 gap-1">
         <!-- Renderizado dinámicamente -->
       </div>
     </nav>
@@ -373,6 +373,12 @@
           label: 'Presupuesto',
           shortLabel: 'Presup.',
           svg: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>',
+        },
+        {
+          id: 'regla',
+          label: 'Regla de Ahorro',
+          shortLabel: 'Regla',
+          svg: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/><path d="M16 8l2-2"/><path d="M6 16l-2 2"/></svg>',
         },
         {
           id: 'metas',
@@ -614,6 +620,7 @@
           creditPlans: [],
           receivables: [],
           councilHistory: [], // V7.1 · Historial de veredictos del Consejo Financiero (últimos 15)
+          jobs: [], // V7.3 · Trabajos con sueldo esperado y día de pago
         };
       }
 
@@ -699,6 +706,10 @@
             sourceTxId: r && r.sourceTxId ? r.sourceTxId : null,
           })),
           councilHistory: Array.isArray(raw?.councilHistory) ? raw.councilHistory : [],
+          jobs: Array.isArray(raw?.jobs) ? raw.jobs.map(j => ({
+            ...j,
+            active: j && j.active !== false,
+          })) : [],
         };
         ensureMissingDefaultCategories(merged);
         ensureMissingLoanCategories(merged);
@@ -2219,7 +2230,7 @@
           if (ui.activeTab === 'inicio' && isArdeva) {
             titleEl.innerHTML = `<span class="inline-flex items-center text-paper-900 dark:text-slate-100">${getArdevaWordmarkSVG(17, false)}</span>`;
           } else {
-            titleEl.textContent = ui.activeTab === 'inicio' ? (db.settings.brandName || 'ARDEVA') : activeTabObj.label;
+            titleEl.textContent = ui.activeTab === 'inicio' ? (db.settings.brandName || 'ARDEVA') : (activeTabObj.label === 'Metas y Configuración' ? 'Metas y Configuración' : activeTabObj.label);
           }
         }
         if (subEl) {
@@ -3469,6 +3480,384 @@
       }
 
       // PESTAÑA 5: METAS, PERSONALIZACIÓN DE MARCA Y RESPALDOS
+      // -----------------------------------------------------------------------
+      // V7.3 · REGLA DE AHORRO (70/20/10) + PERFIL LABORAL + METRICS ENGINE
+      // -----------------------------------------------------------------------
+      function getSavingsRuleMetrics(year, monthIndex) {
+        const ym = getMonthKey(year, monthIndex);
+        const monthTxs = getMonthTransactions(year, monthIndex);
+
+        // Sueldo real recibido en el mes (cat_sueldo o salaryJobId)
+        const paidSalaryTxs = monthTxs.filter(tx => tx.type === 'income' && (
+          tx.categoryId === 'cat_sueldo' || Boolean(tx.salaryJobId)
+        ));
+        const realMonthSalary = paidSalaryTxs.reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+
+        // Sueldo esperado de trabajos activos
+        const expectedActiveSalary = (db.jobs || [])
+          .filter(j => j && j.active !== false)
+          .reduce((s, j) => s + (Number(j.salary) || 0), 0);
+
+        // Base S y modo
+        let S = 0;
+        let salaryMode = 'empty';
+        if (realMonthSalary > 0) {
+          S = realMonthSalary;
+          salaryMode = 'real';
+        } else if (expectedActiveSalary > 0) {
+          S = expectedActiveSalary;
+          salaryMode = 'projected';
+        }
+
+        // 5 fórmulas exactas
+        const targetFreedom = Math.round(S * 300);
+        const targetInvestMonthly = Math.round(S * 0.1);
+        const targetEmergency = Math.round(S * 6);
+        const targetWants = Math.round(S * 0.2);
+        const targetEssentials = Math.round(S * 0.7);
+
+        // Compliance contra datos reales del mes
+        const expenses = monthTxs.filter(tx => tx.type === 'expense');
+        const actualEssentials = expenses.filter(tx => (tx.quality || 'essential') === 'essential').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+        const actualWants = expenses.filter(tx => tx.quality === 'unnecessary').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+        const actualInvestmentExpense = expenses.filter(tx => tx.quality === 'investment').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+        const monthSavingsIn = monthTxs.filter(tx => tx.type === 'savings').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+        const monthSavingsWithdrawals = monthTxs.filter(tx => tx.type === 'income' && tx.categoryId === 'cat_ingreso_retiro_ahorro').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+        const actualMonthlySaved = Math.max(0, monthSavingsIn + actualInvestmentExpense - monthSavingsWithdrawals);
+
+        const totalEmergencyPool = getTotalSavingsPool();
+        const totalWealthPool = totalEmergencyPool + db.transactions.filter(t => t.type === 'expense' && t.quality === 'investment').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+        const essentialsOk = S > 0 ? actualEssentials <= targetEssentials : null;
+        const wantsOk = S > 0 ? actualWants <= targetWants : null;
+        const investOk = S > 0 ? actualMonthlySaved >= targetInvestMonthly : null;
+        const monthlyPassedCount = [essentialsOk, wantsOk, investOk].filter(x => x === true).length;
+
+        const emergencyMonthsCovered = S > 0 ? (totalEmergencyPool / (S * 0.7)).toFixed(1) : 0;
+        const emergencyPct = targetEmergency > 0 ? Math.min(100, Math.round((totalEmergencyPool / targetEmergency) * 100)) : 0;
+        const freedomMonthsCovered = S > 0 ? (totalWealthPool / S).toFixed(1) : 0;
+        const freedomPct = targetFreedom > 0 ? Math.min(100, Math.round((totalWealthPool / targetFreedom) * 100)) : 0;
+
+        return {
+          ym,
+          paidSalaryTxs,
+          realMonthSalary,
+          expectedActiveSalary,
+          S,
+          salaryMode,
+          targetFreedom,
+          targetInvestMonthly,
+          targetEmergency,
+          targetWants,
+          targetEssentials,
+          actualEssentials,
+          actualWants,
+          actualInvestmentExpense,
+          actualMonthlySaved,
+          totalEmergencyPool,
+          totalWealthPool,
+          essentialsOk,
+          wantsOk,
+          investOk,
+          monthlyPassedCount,
+          emergencyMonthsCovered,
+          emergencyPct,
+          freedomMonthsCovered,
+          freedomPct,
+        };
+      }
+
+      function renderReglaTab() {
+        const accent = getAccent();
+        const metrics = getSavingsRuleMetrics(ui.viewYear, ui.viewMonth);
+        const jobs = db.jobs || [];
+        const monthName = MONTHS_ES[ui.viewMonth];
+        const paidSalaryTxs = metrics.paidSalaryTxs || [];
+        const realMonthSalary = metrics.realMonthSalary || 0;
+        const expectedActiveSalary = metrics.expectedActiveSalary || 0;
+        const S = metrics.S || 0;
+
+        const salaryStatusHtml = paidSalaryTxs.length > 0
+          ? `
+            <div class="rounded-2xl bg-emerald-600/10 border border-emerald-600/20 px-4 py-3 mb-3">
+              <div class="text-xs font-bold text-emerald-800 dark:text-emerald-300">✓ Sueldo registrado en ${monthName}: <span class="tabular-nums">${formatCLP(realMonthSalary)}</span></div>
+              <button type="button" data-pay-salary="${paidSalaryTxs[0]?.salaryJobId || ''}" class="mt-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline">+ Sumar otro pago / bono</button>
+            </div>
+          `
+          : `
+            <div class="rounded-2xl bg-amber-500/10 border border-amber-500/20 px-4 py-3 mb-3">
+              <div class="text-xs font-bold text-amber-800 dark:text-amber-300">💵 Aún no registras el sueldo de ${monthName}</div>
+              ${expectedActiveSalary > 0 ? `<div class="text-[10px] text-amber-700 dark:text-amber-400 mt-1">Proyección: ${formatCLP(expectedActiveSalary)} de trabajos activos</div>` : ''}
+              <button type="button" data-pay-salary="new" class="mt-2 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition">💵 Registrar pago de sueldo</button>
+            </div>
+          `;
+
+        const jobsHtml = jobs.length === 0
+          ? `
+            <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/60 dark:border-slate-700 p-4 text-center">
+              <div class="text-xs text-paper-500 dark:text-slate-400 mb-2">Aún no tienes trabajos registrados.</div>
+              <button type="button" data-add-job="new" class="px-3 py-1.5 rounded-xl ${accent.bgSoft} ${accent.text} text-[11px] font-bold">+ Agregar trabajo</button>
+            </div>
+          `
+          : jobs.map(job => {
+              const isActive = job.active !== false;
+              return `
+                <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/60 dark:border-slate-700">
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-paper-900 dark:text-white truncate">${esc(job.name)}</span>
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isActive ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300' : 'bg-paper-200 dark:bg-obsidian-700 text-paper-500 dark:text-slate-400'}">${isActive ? '● Ganando' : '⏸ Pausado'}</span>
+                    </div>
+                    <div class="text-[11px] text-paper-500 dark:text-slate-400 mt-0.5">${formatCLP(job.salary)} · Día ${job.payDay || 30}${job.note ? ` · ${esc(job.note)}` : ''}</div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" data-toggle-job="${job.id}" class="px-2.5 py-1 rounded-xl text-[10px] font-bold ${isActive ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300'}">${isActive ? 'Pausar' : 'Activar'}</button>
+                    <button type="button" data-edit-job="${job.id}" class="px-2 py-1 rounded-xl bg-paper-200/80 dark:bg-obsidian-800 text-[10px] font-bold">✎</button>
+                    <button type="button" data-delete-job="${job.id}" class="px-2 py-1 rounded-xl bg-rose-600/10 text-rose-700 dark:text-rose-400 text-[10px] font-bold">✕</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+        const complianceScore = metrics.monthlyPassedCount;
+        const scorePill = complianceScore === 3
+          ? '<span class="px-3 py-1 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold">🏆 3 de 3 cumplidas</span>'
+          : complianceScore === 2
+          ? '<span class="px-3 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold">⚡ 2 de 3</span>'
+          : `<span class="px-3 py-1 rounded-full bg-paper-200/80 dark:bg-obsidian-700 text-paper-700 dark:text-slate-300 text-[11px] font-extrabold">📊 ${complianceScore} de 3</span>`;
+
+        const essentialsPct = S > 0 ? Math.min(100, Math.round((metrics.actualEssentials / metrics.targetEssentials) * 100)) : 0;
+        const wantsPct = S > 0 ? Math.min(100, Math.round((metrics.actualWants / metrics.targetWants) * 100)) : 0;
+        const investPct = S > 0 ? Math.min(100, Math.round((metrics.actualMonthlySaved / metrics.targetInvestMonthly) * 100)) : 0;
+
+        const complianceHtml = S > 0 ? `
+          <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-paper-900 dark:text-white">Cumplimiento Mensual (70 / 20 / 10)</h3>
+              ${scorePill}
+            </div>
+            <div class="space-y-3">
+              <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-3">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-semibold text-paper-700 dark:text-slate-300">70% Esenciales</span>
+                  <span class="font-bold tabular-nums ${metrics.essentialsOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatCLP(metrics.actualEssentials)} / ${formatCLP(metrics.targetEssentials)}</span>
+                </div>
+                <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
+                  <div class="h-full rounded-full transition-all" style="width:${essentialsPct}%; background:${metrics.essentialsOk ? '#059669' : '#e11d48'}"></div>
+                </div>
+                <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${metrics.essentialsOk ? '✓ Dentro del límite' : '⚠️ Excedido'}</div>
+              </div>
+              <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-3">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-semibold text-paper-700 dark:text-slate-300">20% Gustitos</span>
+                  <span class="font-bold tabular-nums ${metrics.wantsOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatCLP(metrics.actualWants)} / ${formatCLP(metrics.targetWants)}</span>
+                </div>
+                <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
+                  <div class="h-full rounded-full transition-all" style="width:${wantsPct}%; background:${metrics.wantsOk ? '#059669' : '#e11d48'}"></div>
+                </div>
+                <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${metrics.wantsOk ? '✓ Dentro del límite' : '⚠️ Excedido'}</div>
+              </div>
+              <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-3">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-semibold text-paper-700 dark:text-slate-300">10% Ahorro / Inversión</span>
+                  <span class="font-bold tabular-nums ${metrics.investOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${formatCLP(metrics.actualMonthlySaved)} / ${formatCLP(metrics.targetInvestMonthly)}</span>
+                </div>
+                <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
+                  <div class="h-full rounded-full transition-all" style="width:${investPct}%; background:${metrics.investOk ? '#059669' : '#f59e0b'}"></div>
+                </div>
+                <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${metrics.investOk ? '✓ Meta cumplida' : '⚠️ Falta para la meta'}</div>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-paper-200 dark:border-slate-700">
+              <div class="text-[11px] font-semibold text-paper-500 dark:text-slate-400 mb-2">Ideal 70/20/10 vs Real</div>
+              <div class="flex h-3 rounded-full overflow-hidden bg-paper-200 dark:bg-obsidian-700">
+                <div class="h-full bg-emerald-600" style="width:${Math.min(70, essentialsPct)}%"></div>
+                <div class="h-full bg-amber-500" style="width:${Math.min(20, wantsPct)}%"></div>
+                <div class="h-full bg-blue-600" style="width:${Math.min(10, investPct)}%"></div>
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-paper-900 dark:text-white mb-2">Cumplimiento Mensual (70 / 20 / 10)</h3>
+            <div class="text-xs text-paper-500 dark:text-slate-400">Registra tu trabajo o sueldo para ver el cumplimiento de la regla.</div>
+          </div>
+        `;
+
+        const longTermHtml = S > 0 ? `
+          <div class="rounded-3xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-800 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-paper-900 dark:text-white mb-4">Largo Plazo</h3>
+            <div class="space-y-3">
+              <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-4">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-semibold text-paper-700 dark:text-slate-300">🛟 Fondo de Emergencia (S × 6)</span>
+                  <span class="font-bold tabular-nums ${metrics.emergencyPct >= 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-paper-700 dark:text-slate-300'}">${metrics.emergencyMonthsCovered} de 6 meses</span>
+                </div>
+                <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
+                  <div class="h-full rounded-full transition-all" style="width:${metrics.emergencyPct}%; background:${metrics.emergencyPct >= 100 ? '#059669' : '#f59e0b'}"></div>
+                </div>
+                <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${formatCLP(metrics.totalEmergencyPool)} de ${formatCLP(metrics.targetEmergency)}</div>
+              </div>
+              <div class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-4">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-semibold text-paper-700 dark:text-slate-300">👑 Libertad Financiera (S × 300)</span>
+                  <span class="font-bold tabular-nums ${metrics.freedomPct >= 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-paper-700 dark:text-slate-300'}">${metrics.freedomMonthsCovered} de 300 sueldos</span>
+                </div>
+                <div class="h-2 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
+                  <div class="h-full rounded-full transition-all" style="width:${metrics.freedomPct}%; background:${metrics.freedomPct >= 100 ? '#059669' : '#8b5cf6'}"></div>
+                </div>
+                <div class="text-[10px] text-paper-500 dark:text-slate-400 mt-1">${formatCLP(metrics.totalWealthPool)} de ${formatCLP(metrics.targetFreedom)}</div>
+              </div>
+            </div>
+          </div>
+        ` : '';
+
+        const formulasHtml = S > 0 ? `
+          <div class="rounded-3xl bg-sky-600/10 border border-sky-500/20 p-5">
+            <h3 class="text-sm font-bold text-sky-900 dark:text-sky-200 mb-3">📐 Tus 5 Fórmulas con S = ${formatCLP(S)}</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Libertad financiera</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetFreedom)}</span></div>
+              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Mínimo a invertir/mes</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetInvestMonthly)}</span></div>
+              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Fondo de emergencia</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetEmergency)}</span></div>
+              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Máximo gustitos/mes</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetWants)}</span></div>
+              <div class="flex justify-between"><span class="text-paper-600 dark:text-slate-400">Máximo esenciales/mes</span><span class="font-bold text-paper-900 dark:text-white tabular-nums">${formatCLP(metrics.targetEssentials)}</span></div>
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <div class="space-y-5">
+            <!-- Sección A: Mi Trabajo y Sueldo -->
+            <section class="space-y-3">
+              <div class="flex items-center justify-between px-1">
+                <h2 class="text-sm font-bold text-paper-900 dark:text-white">Mi Trabajo y Sueldo del Mes</h2>
+                <button type="button" data-add-job="new" class="px-3 py-1.5 rounded-xl ${accent.bgSoft} ${accent.text} text-xs font-bold">+ Agregar trabajo</button>
+              </div>
+              ${salaryStatusHtml}
+              <div class="space-y-2">${jobsHtml}</div>
+            </section>
+
+            <!-- Sección B: Cumplimiento Mensual -->
+            ${complianceHtml}
+
+            <!-- Sección C: Largo Plazo -->
+            ${longTermHtml}
+
+            <!-- Fórmulas -->
+            ${formulasHtml}
+          </div>
+        `;
+      }
+
+      // V7.3 · MODAL: Trabajo (Crear/Editar/Eliminar)
+      function openJobModal(jobId = null) {
+        const accent = getAccent();
+        const existing = jobId ? (db.jobs || []).find(j => j.id === jobId) : null;
+        const liquidAccs = db.accounts.filter(isLiquidAccount);
+        const defaultAcc = liquidAccs[0]?.id || '';
+        openModal(`
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">${existing ? 'Editar trabajo' : 'Nuevo trabajo'}</h3>
+            <button type="button" data-action="close-modal" class="p-2 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-500">✕</button>
+          </div>
+          <form id="job-form" data-job-id="${existing ? existing.id : ''}" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="job-name">Nombre del trabajo</label>
+              <input id="job-name" type="text" required maxlength="40" value="${esc(existing ? existing.name : '')}" placeholder="Ej. Trabajo principal, Freelance..." class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="job-salary">Sueldo mensual (CLP)</label>
+                <input id="job-salary" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${formatCLPInputValue(existing ? existing.salary : '')}" placeholder="Ej. 700.000" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-extrabold tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="job-payday">Día de pago</label>
+                <input id="job-payday" type="number" min="1" max="31" value="${existing ? existing.payDay : 30}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="job-account">Cuenta donde entra el sueldo</label>
+              <select id="job-account" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold">
+                ${liquidAccs.map(a => `<option value="${a.id}" ${existing && existing.accountId === a.id ? 'selected' : (existing ? '' : (a.id === defaultAcc ? 'selected' : ''))}>${esc(a.icon || '💳')} ${esc(a.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="job-note">Nota (opcional)</label>
+              <input id="job-note" type="text" maxlength="60" value="${esc(existing ? (existing.note || '') : '')}" placeholder="Ej. Turnos, freelance..." class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2">
+              ${existing ? `<button type="button" data-delete-job="${existing.id}" class="px-4 py-2.5 rounded-2xl bg-rose-600/10 text-rose-700 dark:text-rose-400 text-xs font-bold">Eliminar</button>` : '<span></span>'}
+              <div class="flex gap-2">
+                <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 rounded-2xl ${accent.bg} ${accent.bgHover} ${accent.invertBtnText || 'text-white'} text-xs font-bold transition">Guardar</button>
+              </div>
+            </div>
+          </form>
+        `);
+      }
+
+      // V7.3 · MODAL: Registrar pago de sueldo
+      function openPaySalaryModal(jobId = null) {
+        const accent = getAccent();
+        const jobs = (db.jobs || []).filter(j => j.active !== false);
+        const targetJob = jobId === 'new' || !jobId
+          ? (jobs[0] || null)
+          : (db.jobs || []).find(j => j.id === jobId) || null;
+        const liquidAccs = db.accounts.filter(isLiquidAccount);
+        const defaultAcc = targetJob?.accountId || liquidAccs[0]?.id || '';
+        openModal(`
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-paper-900 dark:text-white">Registrar pago de sueldo</h3>
+            <button type="button" data-action="close-modal" class="p-2 rounded-xl hover:bg-paper-200 dark:hover:bg-obsidian-800 text-paper-500">✕</button>
+          </div>
+          <form id="pay-salary-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="ps-job">Trabajo</label>
+              <select id="ps-job" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold">
+                ${jobs.length > 0
+                  ? jobs.map(j => `<option value="${j.id}" ${targetJob && targetJob.id === j.id ? 'selected' : ''}>${esc(j.name)} (${formatCLP(j.salary)})</option>`).join('')
+                  : '<option value="">Sin trabajo asociado</option>'}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="ps-amount">Monto recibido (CLP)</label>
+              <input id="ps-amount" type="text" inputmode="numeric" autocomplete="off" data-clp-input required value="${formatCLPInputValue(targetJob ? targetJob.salary : '')}" placeholder="Ej. 700.000" class="w-full px-4 py-3 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-lg font-extrabold tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="ps-account">Cuenta de destino</label>
+              <select id="ps-account" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold">
+                ${liquidAccs.map(a => `<option value="${a.id}" ${a.id === defaultAcc ? 'selected' : ''}>${esc(a.icon || '💳')} ${esc(a.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-500 dark:text-slate-400 mb-1" for="ps-title">Descripción (opcional)</label>
+              <input id="ps-title" type="text" maxlength="60" value="${esc(targetJob ? `Sueldo ${targetJob.name}` : 'Sueldo')}" class="w-full px-3.5 py-2.5 rounded-2xl bg-paper-100 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700 text-sm font-semibold" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-2xl bg-paper-200/80 dark:bg-obsidian-800 text-xs font-bold">Cancelar</button>
+              <button type="submit" class="px-5 py-2.5 rounded-2xl ${accent.bg} ${accent.bgHover} ${accent.invertBtnText || 'text-white'} text-xs font-bold transition">Registrar sueldo</button>
+            </div>
+          </form>
+        `);
+      }
+
+      function toggleJobActive(jobId) {
+        const job = (db.jobs || []).find(j => j.id === jobId);
+        if (!job) return;
+        job.active = job.active === false;
+        saveDB();
+        renderApp();
+        showToast(job.active ? `${job.name} activado.` : `${job.name} pausado.`);
+      }
+
+      function deleteJob(jobId) {
+        db.jobs = (db.jobs || []).filter(j => j.id !== jobId);
+        saveDB();
+        renderApp();
+        closeModal();
+        showToast('Trabajo eliminado.');
+      }
+
       function renderMetasTab() {
         const accent = getAccent();
         // V6.8 · Cobertura de metas contra el pool real de ahorro
@@ -4086,6 +4475,7 @@
         else if (ui.activeTab === 'cuentas') main.innerHTML = renderCuentasTab();
         else if (ui.activeTab === 'resumen') main.innerHTML = renderResumenTab();
         else if (ui.activeTab === 'presupuesto') main.innerHTML = renderPresupuestoTab();
+        else if (ui.activeTab === 'regla') main.innerHTML = renderReglaTab();
         else if (ui.activeTab === 'metas') main.innerHTML = renderMetasTab();
         // Hooks explícitos (sin MutationObserver)
         if (window.ARDEVA_SELECT) window.ARDEVA_SELECT.enhance(main);
@@ -7074,6 +7464,15 @@
           renderApp();
           return;
         }
+        if (ds.addJob) { openJobModal(ds.addJob === 'new' ? null : ds.addJob); return; }
+        if (ds.editJob) { openJobModal(ds.editJob); return; }
+        if (ds.deleteJob) {
+          const job = (db.jobs || []).find(j => j.id === ds.deleteJob);
+          openConfirmModal('Eliminar trabajo', `¿Eliminar "${job ? job.name : ''}"? Los sueldos registrados no se borran.`, 'Eliminar', () => deleteJob(ds.deleteJob));
+          return;
+        }
+        if (ds.toggleJob) { toggleJobActive(ds.toggleJob); return; }
+        if (ds.paySalary) { openPaySalaryModal(ds.paySalary); return; }
         if (ds.summaryUnfocus) { ui.focusedSummaryCatId = null; renderApp(); return; }
         if (ds.motionLevel) {
           const lv = ds.motionLevel;
@@ -7087,7 +7486,7 @@
       }
 
       document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-forgive-loan],[data-apply-exact-loan],[data-imp-settle-loan],[data-imp-unsettle-loan],[data-cross-loans],[data-compensate-pair],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level]');
+        const el = e.target.closest('[data-action],[data-tab],[data-edit-tx],[data-delete-tx],[data-edit-account],[data-delete-account],[data-pay-debt],[data-edit-cat-limit],[data-filter-cat],[data-filter-quality],[data-summary-type],[data-summary-range],[data-summary-chart],[data-set-accent],[data-set-start-val],[data-add-quick],[data-switch-tx-type],[data-goal-preset],[data-contribute-goal],[data-delete-goal],[data-imp-filter],[data-imp-quality],[data-imp-giro-preset],[data-donut-slice],[data-delete-merchant-rule],[data-mark-rec-paid],[data-unmark-rec-paid],[data-edit-rec],[data-delete-rec],[data-apply-suggested],[data-add-credit-plan],[data-edit-credit-plan],[data-delete-credit-plan],[data-pay-card],[data-settle-loan],[data-remind-loan],[data-edit-loan],[data-forgive-loan],[data-apply-exact-loan],[data-imp-settle-loan],[data-imp-unsettle-loan],[data-cross-loans],[data-compensate-pair],[data-imp-apply-similar],[data-summary-unfocus],[data-motion-level],[data-add-job],[data-edit-job],[data-delete-job],[data-toggle-job],[data-pay-salary]');
         if (!el) return;
         const action = el.dataset.action;
         if (action) {
@@ -7904,6 +8303,86 @@
             break;
           }
 
+          // --- Trabajo (Crear/Editar) ---
+          case 'job-form': {
+            const jobId = form.dataset.jobId || '';
+            const name = val('job-name').trim();
+            const salary = parseCLPInput(val('job-salary'));
+            const payDay = Math.min(31, Math.max(1, Math.round(Number(val('job-payday')) || 30)));
+            const accountId = val('job-account') || '';
+            const note = val('job-note').trim();
+            if (!name || salary <= 0) {
+              showToast('Completa el nombre y el sueldo del trabajo.', 'error');
+              return;
+            }
+            const existing = jobId ? (db.jobs || []).find(j => j.id === jobId) : null;
+            if (existing) {
+              existing.name = name;
+              existing.salary = salary;
+              existing.payDay = payDay;
+              existing.accountId = accountId;
+              existing.note = note;
+            } else {
+              db.jobs = db.jobs || [];
+              db.jobs.push({
+                id: uid('job'),
+                name,
+                salary,
+                active: true,
+                payDay,
+                accountId,
+                note,
+                createdAt: Date.now(),
+              });
+            }
+            saveDB();
+            renderApp();
+            closeModal();
+            showToast(existing ? 'Trabajo actualizado.' : 'Trabajo creado.');
+            break;
+          }
+
+          // --- Registrar pago de sueldo ---
+          case 'pay-salary-form': {
+            const jobId = val('ps-job');
+            const amount = parseCLPInput(val('ps-amount'));
+            const accountId = val('ps-account');
+            const title = val('ps-title').trim() || 'Sueldo';
+            if (amount <= 0) {
+              showToast('Ingresa un monto válido para el sueldo.', 'error');
+              return;
+            }
+            const acc = db.accounts.find(a => a.id === accountId && isLiquidAccount(a));
+            if (!acc) {
+              showToast('Selecciona una cuenta válida.', 'error');
+              return;
+            }
+            const job = jobId ? (db.jobs || []).find(j => j.id === jobId) : null;
+            const tx = {
+              id: uid('tx'),
+              type: 'income',
+              amount,
+              categoryId: 'cat_sueldo',
+              accountId: acc.id,
+              toAccountId: '',
+              title,
+              note: job ? `Sueldo de ${job.name}` : '',
+              quality: '',
+              isCashWithdrawal: false,
+              purpose: '',
+              dateYMD: toYMD(new Date()),
+              createdAt: Date.now(),
+              salaryJobId: job ? job.id : '',
+            };
+            db.transactions.push(tx);
+            applyTransactionAccountEffect(tx, 1);
+            saveDB();
+            renderApp();
+            closeModal();
+            showToast(`${formatCLP(amount)} sumados a ${acc.name}.`);
+            break;
+          }
+
           // --- Confirmación: Empezar en Modo Real ($0) ---
           case 'reset-real-form': {
             const startBalance = Math.max(0, num('reset-start-balance'));
@@ -8072,6 +8551,8 @@
               investGoal: Math.round(s * 0.1),
               emergencyMonthsCovered: salaryRule.emergencyMonthsCovered,
             } : null,
+            // V7.3 · Métricas vivas de Regla de Ahorro
+            savingsRule: getSavingsRuleMetrics ? getSavingsRuleMetrics(ui.viewYear, ui.viewMonth) : null,
             goalsCount,
             totalGoalsTarget,
           };
