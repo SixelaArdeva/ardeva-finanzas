@@ -152,6 +152,12 @@
               <span class="hidden md:inline">Cartola</span>
             </button>
 
+            <!-- Botón Consejo Financiero -->
+            <button type="button" data-action="open-council" class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-paper-50 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700/80 text-paper-700 dark:text-slate-200 hover:bg-paper-200 dark:hover:bg-obsidian-700 transition inline-flex items-center gap-1.5 text-xs font-semibold" title="Consejo Financiero (5 Asesores)" aria-label="Consejo Financiero">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4 8 4v14"/><path d="M8 21v-2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 11V7"/><path d="M12 3v1"/></svg>
+              <span class="hidden md:inline">Consejo</span>
+            </button>
+
             <!-- Botón Ajustes / Marca -->
             <button type="button" data-tab="metas" class="p-2.5 rounded-xl bg-paper-50 dark:bg-obsidian-800 border border-paper-300/80 dark:border-slate-700/80 text-paper-700 dark:text-slate-200 hover:bg-paper-200 dark:hover:bg-obsidian-700 transition" title="Metas y Configuración" aria-label="Metas y Configuración">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -607,6 +613,7 @@
           ],
           creditPlans: [],
           receivables: [],
+          councilHistory: [], // V7.1 · Historial de veredictos del Consejo Financiero (últimos 15)
         };
       }
 
@@ -691,6 +698,7 @@
             direction: r && r.direction === 'borrowed' ? 'borrowed' : 'lent',
             sourceTxId: r && r.sourceTxId ? r.sourceTxId : null,
           })),
+          councilHistory: Array.isArray(raw?.councilHistory) ? raw.councilHistory : [],
         };
         ensureMissingDefaultCategories(merged);
         ensureMissingLoanCategories(merged);
@@ -6614,6 +6622,13 @@
           case 'open-import-cartola':
             openImportCartolaModal();
             break;
+          case 'open-council':
+            if (window.ARDEVA_COUNCIL && window.ARDEVA_COUNCIL.open) {
+              window.ARDEVA_COUNCIL.open();
+            } else {
+              showToast('Consejo Financiero no disponible (cargando...)', 'error');
+            }
+            break;
           case 'toggle-theme':
             db.settings.theme = db.settings.theme === 'dark' ? 'light' : 'dark';
             saveDB();
@@ -8007,6 +8022,74 @@
       cloudSync.boot();
       renderApp();
 
+      // V7.1 · Bridge para el módulo Consejo Financiero (lectura segura, sin corromper datos)
+      window.ARDEVA_COUNCIL_BRIDGE = {
+        getFinancialSnapshot: () => {
+          const totals = getMonthTotals(ui.viewYear, ui.viewMonth);
+          const budget = getMonthlyBudget();
+          const { totalAssigned } = getCategoryBudgetsTotal();
+          const effectiveBudget = budget > 0 ? budget : totalAssigned;
+          const rawPct = effectiveBudget > 0 ? Math.round((totals.expense / effectiveBudget) * 100) : 0;
+          const savingsPool = getTotalSavingsPool ? getTotalSavingsPool() : 0;
+          const creditCards = db.accounts.filter(a => a.type === 'credit') || [];
+          const totalCreditLimit = creditCards.reduce((s, a) => s + (Number(a.limit) || 0), 0);
+          const totalCreditUsed = creditCards.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+          const creditUsedPct = totalCreditLimit > 0 ? Math.round((totalCreditUsed / totalCreditLimit) * 100) : 0;
+          const cardsProjectedMonth = getMonthRecurringSummary ? getMonthRecurringSummary(ui.viewYear, ui.viewMonth).totalCreditProjected : 0;
+          const receivables = db.receivables || [];
+          const totalToCollect = receivables.filter(r => r.direction === 'lent' && !r.settled && r.status !== 'forgiven').reduce((s, r) => s + Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0)), 0);
+          const totalToRepay = receivables.filter(r => r.direction === 'borrowed' && !r.settled && r.status !== 'forgiven').reduce((s, r) => s + Math.max(0, (Number(r.amount) || 0) - (Number(r.paidAmount) || 0)), 0);
+          const formalDebts = db.accounts.filter(a => a.type === 'debt').reduce((s, a) => s + (Number(a.balance) || 0), 0);
+          const actives = db.accounts.filter(a => isLiquidAccount(a) || a.type === 'savings' || a.type === 'investment');
+          const totalAssets = actives.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+          const realBalance = totalAssets - formalDebts - totalToRepay + totalToCollect;
+          const salaryRule = null; // TODO: implementar getSavingsRuleMetrics en V7.2 si se requiere
+          const s = db.settings.estimatedIncome || 0;
+          const goalsCount = (db.goals || []).length;
+          const totalGoalsTarget = (db.goals || []).reduce((s, g) => s + (Number(g.targetAmount) || 0), 0);
+          return {
+            monthLabel: MONTHS_ES[ui.viewMonth] + ' ' + ui.viewYear,
+            availableBalance: totals.available,
+            libreReal: totals.libreReal,
+            monthIncome: totals.income,
+            monthExpense: totals.expense,
+            monthSavings: totals.savings,
+            totalSavingsPool: savingsPool,
+            budgetLimit: effectiveBudget,
+            budgetPct: rawPct,
+            isBudgetExploded: effectiveBudget > 0 && totals.expense >= effectiveBudget,
+            creditCards: { totalCreditLimit, totalCreditUsed, creditUsedPct, cardsProjectedMonth },
+            loansSummary: { totalToCollect, totalToRepay, formalDebts },
+            realBalance,
+            salaryRule: salaryRule ? {
+              effectiveSalary: s,
+              salaryMode: salaryRule.salaryMode,
+              essentialsSpent: salaryRule.essentialsSpent,
+              essentialsCap: Math.round(s * 0.7),
+              wantsSpent: salaryRule.wantsSpent,
+              wantsCap: Math.round(s * 0.2),
+              monthlySaved: salaryRule.monthlySaved,
+              investGoal: Math.round(s * 0.1),
+              emergencyMonthsCovered: salaryRule.emergencyMonthsCovered,
+            } : null,
+            goalsCount,
+            totalGoalsTarget,
+          };
+        },
+        openModal: (html, options) => openModal(html, options),
+        closeModal: () => closeModal(),
+        showToast: (msg, type) => showToast(msg, type),
+        formatCLP: (val, opts) => formatCLP(val, opts),
+        parseCLPInput: (val) => parseCLPInput(val),
+        saveDB: () => saveDB(),
+        renderApp: () => renderApp(),
+        openGoalModal: (prefill) => openGoalModal(prefill ? (prefill.id ? null : { ...prefill }) : null),
+        openCreditPlanModal: (prefill) => { /* TODO: implementar openCreditPlanModal en V7.2 */ },
+        esc: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+        db: () => db,
+        ui: () => ui,
+      };
+
       // Banner de bienvenida de mes tras splash (~2.8s cinematic / ~1.2s agile)
       setTimeout(() => {
         if (window.ARDEVA_MOTION) {
@@ -8029,5 +8112,6 @@
   <script src="./js/version.js" defer></script>
   <script src="./js/motion.js" defer></script>
   <script src="./js/charts-motion.js" defer></script>
+  <script src="./js/council.js" defer></script>
 </body>
 </html>

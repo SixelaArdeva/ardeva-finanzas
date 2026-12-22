@@ -3,12 +3,13 @@
   'use strict';
 
   window.ARDEVA_VERSION = {
-    major: 6,
-    fix: 9,
-    tag: 'v6 · fix 6.9',
-    shortTag: 'v6.9',
-    updatedAt: '19 dic 2026',
+    major: 7,
+    fix: 1,
+    tag: 'v7 · fix 7.1',
+    shortTag: 'v7.1',
+    updatedAt: '22 dic 2026',
     changelog: [
+      { ver: 'v7 · fix 7.1', summary: 'Consejo Financiero ARDEVA (5 asesores independientes, peer review, veredicto del presidente, simulador de impacto real, exportador de prompt anónimo para LLM Council e historial de veredictos).' },
       { ver: 'v6 · fix 6.9', summary: 'Presupuesto en 4 etapas físicas: ola calma <80%, presión ámbar 80-94%, vibración y fracturas 95-99%, y al 100%+ explosión con onda de choque radial y toda la página tiñéndose de rojo elegante en modo claro y oscuro.' },
       { ver: 'v6 · fix 6.8', summary: 'Retiro de ahorro 🏦 sincronizado en Nuevo movimiento e Importar Cartola (descuenta del Fondo de Ahorro y revierte limpio), atajo Saqué del ahorro, pills Del ahorro/Desde ahorro y cobertura de metas contra el ahorro real con % cubierto y ritmo mensual recalculado.' },
       { ver: 'v6 · fix 6.7', summary: 'Match 1-clic por monto exacto en Nuevo movimiento e Importar Cartola (Devolver/Cobrar justo esta), fix extracción de nombres desde cartolas bancarias, auto-modo Abono en préstamos y botón Cruzar pendientes para compensar deudas mutuas.' },
