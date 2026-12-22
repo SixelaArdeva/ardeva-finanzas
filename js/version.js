@@ -3,12 +3,13 @@
   'use strict';
 
   window.ARDEVA_VERSION = {
-    major: 7,
-    fix: 4,
-    tag: 'v7 · fix 7.4',
-    shortTag: 'v7.4',
+    major: 8,
+    fix: 0,
+    tag: 'v8.0',
+    shortTag: 'v8.0',
     updatedAt: '22 dic 2026',
     changelog: [
+      { ver: 'v8.0', summary: 'Consejo Financiero ARDEVA (LLM Council con 5 asesores, War Room animado y modo IA opcional Gemini gratis) + Regla de Ahorro 70/20/10 con perfil laboral y racha de 6 meses.' },
       { ver: 'v7 · fix 7.4', summary: 'Intro animada de Regla de Ahorro (cápsulas 70/20/10 + título REGLA DE AHORRO), barras de cumplimiento animadas 0%→target% con stagger, odómetros en fórmulas, historial de 6 meses con pills clickeables y tooltips.' },
       { ver: 'v7 · fix 7.3', summary: 'Pestaña Regla de Ahorro (70/20/10): perfil laboral con sueldo esperado/real, registro 1-clic de pago de sueldo, 5 fórmulas financieras (libertad S×300, emergencia S×6, inversión S×0.1, gustitos S×0.2, esenciales S×0.7), cumplimiento mensual vs real, largo plazo (emergencia/libertad) y conexión viva con Consejo Financiero.' },
       { ver: 'v7 · fix 7.2', summary: 'Fix raíz de carga del Consejo Financiero: error de sintaxis en template literal de Peer Review que impedía inicializar window.ARDEVA_COUNCIL + creación de meta prefilled funcionando correctamente.' },

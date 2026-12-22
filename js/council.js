@@ -7,9 +7,119 @@
   'use strict';
 
   const HISTORY_LIMIT = 15;
+  const AI_KEY_STORAGE = 'ardeva_ai_key_v1';
+  const AI_MODEL_STORAGE = 'ardeva_ai_model_v1';
+  const AI_TIMEOUT_MS = 22000;
 
   function uid(prefix) {
     return (prefix || 'cn') + '_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function getWarRoomMode() {
+    return localStorage.getItem('ardeva_council_mode_v1') || 'local';
+  }
+  function setWarRoomMode(mode) {
+    localStorage.setItem('ardeva_council_mode_v1', mode === 'ai' ? 'ai' : 'local');
+  }
+  function hasAIApiKey() {
+    return !!(localStorage.getItem(AI_KEY_STORAGE) || '').trim();
+  }
+  function getAIModel() {
+    return localStorage.getItem(AI_MODEL_STORAGE) || 'gemini-2.5-flash';
+  }
+  function setAIModel(m) {
+    localStorage.setItem(AI_MODEL_STORAGE, m === 'gemini-2.0-flash' ? 'gemini-2.0-flash' : 'gemini-2.5-flash');
+  }
+
+  // Live Gemini API call (BYOK)
+  async function runLiveAICouncil(input, snap, localResult) {
+    const apiKey = (localStorage.getItem(AI_KEY_STORAGE) || '').trim();
+    if (!apiKey) throw new Error('No API key configured');
+    const model = getAIModel();
+    const prompt = generateLLMPrompt(input, snap, localResult.impact, localResult.advisors, localResult.peerReview, localResult.chairman);
+    const systemPrompt = `You are the ARDEVA Financial Council — 5 independent financial advisors analyzing a personal finance decision in Chile (CLP currency). Follow the LLM Council protocol exactly: 5 advisors → blind peer review → chairman verdict. Respond ONLY with valid JSON matching this schema:
+{"advisors":[{"id":"contrarian|first_principles|expansionist|outsider|executor","name":"...","role":"...","icon":"...","accent":"#hex","score":0-100,"stance":"aprobado|precaucion|rechazo","headline":"...","body":"...","keyMetric":"..."}],"peerReview":{"avgScore":0,"spread":0,"consensusLevel":"...","keyAgreement":"...","mainClash":"...","strongestArgument":"..."},"chairman":{"verdictCode":"approved|conditional|wait|reject","verdictLabel":"...","verdictSummary":"...","score":0-100}}
+All text MUST be in Spanish (Chile). Numbers must be CLP integers. NEVER include personal names, bank names, or account numbers — use only the anonymized ratios provided.`;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: systemPrompt + '\n\n---\n\n' + prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.3, maxOutputTokens: 4096 },
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('Empty response');
+      const parsed = JSON.parse(text);
+      // Strict schema validation
+      if (!parsed.advisors || !Array.isArray(parsed.advisors) || parsed.advisors.length !== 5) throw new Error('Invalid advisors schema');
+      if (!parsed.peerReview || !parsed.chairman) throw new Error('Invalid peerReview/chairman schema');
+      parsed.advisors.forEach(a => {
+        if (typeof a.score !== 'number' || !a.headline || !a.body) throw new Error('Invalid advisor fields');
+      });
+      return parsed;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function attachActionHandlers(input, snap, impact, advisors, peerReview, chairman, actDiv) {
+    const bridge = window.ARDEVA_COUNCIL_BRIDGE;
+    const question = input.question;
+    const amount = input.amount;
+
+    document.getElementById('cn-create-goal')?.addEventListener('click', () => {
+      bridge.closeModal();
+      const goalModal = document.getElementById('goal-form');
+      if (goalModal) {
+        const nameInput = goalModal.querySelector('#goal-name');
+        const targetInput = goalModal.querySelector('#goal-target');
+        if (nameInput) nameInput.value = question;
+        if (targetInput) targetInput.value = amount.toLocaleString('es-CL');
+      }
+      bridge.openGoalModal();
+    });
+
+    document.getElementById('cn-copy-prompt')?.addEventListener('click', () => {
+      const prompt = generateLLMPrompt(input, snap, impact, advisors, peerReview, chairman);
+      navigator.clipboard.writeText(prompt).then(() => {
+        bridge.showToast('Prompt copiado al portapapeles (anónimo, sin datos personales)');
+      }).catch(() => {
+        bridge.showToast('No se pudo copiar (permiso denegado)', 'error');
+      });
+    });
+
+    document.getElementById('cn-new-query')?.addEventListener('click', () => {
+      const resultsDiv = document.getElementById('cn-results');
+      const form = document.getElementById('cn-form');
+      if (resultsDiv) resultsDiv.classList.add('hidden');
+      if (form) form.reset();
+      updateFormForMode(currentMode);
+    });
+
+    // Save to history
+    const verdict = {
+      id: uid('cn'),
+      createdAt: Date.now(),
+      mode: input.mode,
+      scenarioType: input.expenseType || '',
+      question,
+      amount,
+      verdictCode: chairman.verdictCode,
+      score: chairman.score,
+      summary: chairman.verdictSummary,
+    };
+    const db = bridge.db();
+    db.councilHistory = [verdict, ...(db.councilHistory || [])].slice(0, HISTORY_LIMIT);
+    bridge.saveDB();
   }
 
   function esc(s) {
@@ -496,6 +606,11 @@ Por favor, genera tu análisis siguiendo estrictamente este protocolo. Responde 
           <button type="button" class="cn-mode-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-paper-100 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 border border-paper-300/60 dark:border-slate-700" data-mode="consult">🧭 Consulta libre / Diagnóstico</button>
         </div>
 
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="cn-engine-local" class="flex-1 px-3 py-1.5 rounded-xl text-[11px] font-bold ${getWarRoomMode() === 'local' ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-600/30' : 'bg-paper-100 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 border border-paper-300/60 dark:border-slate-700'}">⚡ Motor Local (Instantáneo · $0)</button>
+          <button type="button" id="cn-engine-ai" class="flex-1 px-3 py-1.5 rounded-xl text-[11px] font-bold ${getWarRoomMode() === 'ai' ? 'bg-violet-600/15 text-violet-700 dark:text-violet-300 border border-violet-600/30' : 'bg-paper-100 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 border border-paper-300/60 dark:border-slate-700'}">${hasAIApiKey() ? '🧠 Consejo IA Real (5 Asesores)' : '🧠 Consejo IA Real · Configurar key'}</button>
+        </div>
+
         <div id="cn-form" class="space-y-3">
           <div>
             <label class="block text-[11px] font-semibold text-paper-700 dark:text-slate-300 mb-1">¿Qué decisión quieres evaluar?</label>
@@ -566,6 +681,41 @@ Por favor, genera tu análisis siguiendo estrictamente este protocolo. Responde 
     const historyDiv = document.getElementById('cn-history');
 
     let currentMode = 'purchase';
+
+    // Engine mode pills (Local vs AI)
+    const localPill = document.getElementById('cn-engine-local');
+    const aiPill = document.getElementById('cn-engine-ai');
+    function updateEnginePills() {
+      const mode = getWarRoomMode();
+      [localPill, aiPill].forEach(p => {
+        if (!p) return;
+        p.classList.remove('bg-emerald-600/15', 'text-emerald-700', 'dark:text-emerald-300', 'border-emerald-600/30', 'bg-violet-600/15', 'text-violet-700', 'dark:text-violet-300', 'border-violet-600/30');
+        p.classList.add('bg-paper-100', 'dark:bg-obsidian-800', 'text-paper-700', 'dark:text-slate-300', 'border-paper-300/60', 'dark:border-slate-700');
+      });
+      if (mode === 'local' && localPill) {
+        localPill.classList.remove('bg-paper-100', 'dark:bg-obsidian-800', 'text-paper-700', 'dark:text-slate-300', 'border-paper-300/60', 'dark:border-slate-700');
+        localPill.classList.add('bg-emerald-600/15', 'text-emerald-700', 'dark:text-emerald-300', 'border-emerald-600/30');
+      } else if (mode === 'ai' && aiPill) {
+        aiPill.classList.remove('bg-paper-100', 'dark:bg-obsidian-800', 'text-paper-700', 'dark:text-slate-300', 'border-paper-300/60', 'dark:border-slate-700');
+        aiPill.classList.add('bg-violet-600/15', 'text-violet-700', 'dark:text-violet-300', 'border-violet-600/30');
+      }
+    }
+    localPill?.addEventListener('click', () => { setWarRoomMode('local'); updateEnginePills(); });
+    aiPill?.addEventListener('click', () => {
+      if (!hasAIApiKey()) {
+        bridge.showToast('Configura tu API Key de Gemini gratis en Metas y Configuración.', 'error');
+        bridge.closeModal();
+        if (bridge.ui) { bridge.ui().activeTab = 'metas'; }
+        bridge.renderApp();
+        setTimeout(() => {
+          const btn = document.querySelector('[data-action="open-ai-key-modal"]');
+          if (btn) btn.click();
+        }, 300);
+        return;
+      }
+      setWarRoomMode('ai');
+      updateEnginePills();
+    });
 
     // Mode pills
     document.querySelectorAll('.cn-mode-pill').forEach(pill => {
@@ -648,101 +798,237 @@ Por favor, genera tu análisis siguiendo estrictamente este protocolo. Responde 
       const advisors = runAdvisors(input, snap, impact);
       const { peerReview, chairman } = runPeerReviewAndChairman(advisors, impact, snap);
 
-      // Render advisors
-      advisorsDiv.innerHTML = advisors.map(a => `
-        <div class="rounded-2xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-700 p-3">
-          <div class="flex items-center gap-2 mb-1">
-            <span class="text-lg">${a.icon}</span>
-            <span class="text-xs font-bold text-paper-900 dark:text-white">${a.name}</span>
-            <span class="text-[10px] text-paper-500 dark:text-slate-400">${a.role}</span>
-            <span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full" style="background:${a.accent}20;color:${a.accent}">${a.score}</span>
+      // === V8.0 · WAR ROOM DELIBERATION SEQUENCE ===
+      const warRoomMode = getWarRoomMode();
+      resultsDiv.classList.remove('hidden');
+      resultsDiv.innerHTML = `
+        <div id="cn-war-room" class="space-y-4">
+          <div id="cn-war-steps" class="flex flex-wrap gap-1.5"></div>
+          <div id="cn-war-loading" class="text-center py-6 text-xs text-paper-500 dark:text-slate-400">
+            <div class="text-2xl mb-2 animate-pulse">🏛️</div>
+            <div id="cn-war-status">Convocando a los 5 asesores…</div>
           </div>
-          <div class="text-[11px] font-semibold text-paper-700 dark:text-slate-300 mb-0.5">${a.headline}</div>
-          <div class="text-[10px] text-paper-600 dark:text-slate-400">${a.body}</div>
-          <div class="mt-1 text-[10px] font-bold text-paper-900 dark:text-white">${a.keyMetric}</div>
         </div>
+      `;
+      const warSteps = document.getElementById('cn-war-steps');
+      const warStatus = document.getElementById('cn-war-status');
+      const warRoom = document.getElementById('cn-war-room');
+      const ts = window.ARDEVA_MOTION ? window.ARDEVA_MOTION.getTimeScale() : 1;
+      const reducedMode = !ts || ts === 0 || document.body.classList.contains('reduced-motion');
+      const W = reducedMode ? 0 : ts;
+
+      // Stage 1: 6 pills secuenciales (5 asesores + peer review)
+      const warPills = [
+        { icon: '🔴', label: 'Escéptico' },
+        { icon: '🧭', label: 'Primeros Principios' },
+        { icon: '🚀', label: 'Estratega' },
+        { icon: '👁️', label: 'Externo' },
+        { icon: '⚙️', label: 'Ejecutor' },
+        { icon: '⚖️', label: 'Revisión cruzada' },
+      ];
+      warSteps.innerHTML = warPills.map((p, i) => `
+        <span id="cn-wp-${i}" class="cn-war-pill inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-paper-100 dark:bg-obsidian-800 text-paper-500 dark:text-slate-400 border border-paper-300/60 dark:border-slate-700 transition-all duration-300">
+          ${p.icon} ${p.label}
+        </span>
       `).join('');
 
-      // Render peer review
-      peerReviewDiv.innerHTML = `
-        <div class="text-xs font-bold text-paper-900 dark:text-white mb-2">👥 Peer Review</div>
-        <div class="grid grid-cols-2 gap-2 text-[10px] text-paper-600 dark:text-slate-400">
-          <div>Promedio: <span class="font-bold text-paper-900 dark:text-white">${peerReview.avgScore}</span></div>
-          <div>Spread: <span class="font-bold text-paper-900 dark:text-white">${peerReview.spread}</span></div>
-          <div>Consenso: <span class="font-bold text-paper-900 dark:text-white">${peerReview.consensusLevel}</span></div>
-          <div>Acuerdo clave: <span class="font-bold text-paper-900 dark:text-white">${peerReview.keyAgreement}</span></div>
-        </div>
-        <div class="mt-2 text-[10px] text-paper-600 dark:text-slate-400"><strong>Choque principal:</strong> ${peerReview.mainClash}</div>
-        <div class="mt-1 text-[10px] text-paper-600 dark:text-slate-400"><strong>Argumento más fuerte:</strong> ${peerReview.strongestArgument}</div>
-      `;
+      // Stage 2: Render staggered advisors + peer review + chairman
+      function renderCouncilResults(advData, revData) {
+        const advs = advData || advisors;
+        const rev = revData || peerReview;
+        const chm = chairman;
+        const warEl = document.getElementById('cn-war-room');
+        if (!warEl) return;
 
-      // Render chairman
-      chairmanDiv.innerHTML = `
-        <div class="text-xs font-bold text-paper-900 dark:text-white mb-2">🎯 Veredicto del Presidente</div>
-        <div class="text-sm font-extrabold text-emerald-700 dark:text-emerald-300 mb-1">${chairman.verdictLabel}</div>
-        <div class="text-[10px] text-paper-600 dark:text-slate-400 mb-2">${chairman.verdictSummary}</div>
-        <div class="grid grid-cols-2 gap-2 text-[10px] text-paper-600 dark:text-slate-400 border-t border-paper-200 dark:border-slate-700 pt-2">
-          <div>Libre real: <span class="font-bold text-paper-900 dark:text-white">${formatCLP(snap.libreReal)} → ${formatCLP(impact.newLibreReal)}</span></div>
-          <div>Presupuesto: <span class="font-bold text-paper-900 dark:text-white">${snap.budgetPct}% → ${Math.round(impact.newBudgetPct)}%</span></div>
-          <div>Ahorro: <span class="font-bold text-paper-900 dark:text-white">${formatCLP(snap.totalSavingsPool)} → ${formatCLP(snap.totalSavingsPool - impact.savingsHit)}</span></div>
-          <div>Cupo: <span class="font-bold text-paper-900 dark:text-white">${snap.creditCards.creditUsedPct}% → ${Math.round(impact.newCreditUsedPct)}%</span></div>
-        </div>
-      `;
+        warEl.innerHTML = `
+          <div id="cn-advisors" class="space-y-3"></div>
+          <div id="cn-peer-review" class="rounded-2xl bg-paper-100 dark:bg-obsidian-800 p-4"></div>
+          <div id="cn-chairman" class="rounded-2xl bg-emerald-600/10 dark:bg-emerald-950/35 border border-emerald-600/20 dark:border-emerald-800/45 p-4"></div>
+          <div id="cn-actions" class="flex flex-wrap gap-2"></div>
+        `;
 
-      // Render actions
-      const actions = [];
-      if (currentMode === 'purchase' && amount > 0) {
-        actions.push(`<button type="button" id="cn-create-goal" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition">🎯 Crear como Meta en vez de comprar ahora</button>`);
-      }
-      actions.push(`<button type="button" id="cn-copy-prompt" class="px-3 py-1.5 rounded-xl bg-paper-100 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 text-[10px] font-bold transition">📋 Copiar consulta para Consejo IA</button>`);
-      actions.push(`<button type="button" id="cn-new-query" class="px-3 py-1.5 rounded-xl bg-paper-100 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 text-[10px] font-bold transition">🔄 Nueva consulta</button>`);
-      actionsDiv.innerHTML = actions.join('');
-
-      // Save to history
-      const verdict = {
-        id: uid('cn'),
-        createdAt: Date.now(),
-        mode: currentMode,
-        scenarioType: input.expenseType || '',
-        question,
-        amount,
-        verdictCode: chairman.verdictCode,
-        score: chairman.score,
-        summary: chairman.verdictSummary,
-      };
-      const db = bridge.db();
-      db.councilHistory = [verdict, ...(db.councilHistory || [])].slice(0, HISTORY_LIMIT);
-      bridge.saveDB();
-
-      // Action handlers
-      document.getElementById('cn-create-goal')?.addEventListener('click', () => {
-        bridge.closeModal();
-        const goalModal = document.getElementById('goal-form');
-        if (goalModal) {
-          const nameInput = goalModal.querySelector('#goal-name');
-          const targetInput = goalModal.querySelector('#goal-target');
-          if (nameInput) nameInput.value = question;
-          if (targetInput) targetInput.value = amount.toLocaleString('es-CL');
-        }
-        bridge.openGoalModal();
-      });
-
-      document.getElementById('cn-copy-prompt')?.addEventListener('click', () => {
-        const prompt = generateLLMPrompt(input, snap, impact, advisors, peerReview, chairman);
-        navigator.clipboard.writeText(prompt).then(() => {
-          bridge.showToast('Prompt copiado al portapapeles (anónimo, sin datos personales)');
-        }).catch(() => {
-          bridge.showToast('No se pudo copiar (permiso denegado)', 'error');
+        const advDiv = document.getElementById('cn-advisors');
+        advs.forEach((a, i) => {
+          const card = document.createElement('div');
+          card.className = 'cn-adv-card rounded-2xl bg-paper-50 dark:bg-obsidian-900 border border-paper-300/70 dark:border-slate-700 p-3';
+          card.style.opacity = '0';
+          card.style.transform = 'translateY(12px)';
+          card.innerHTML = `
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">${a.icon}</span>
+              <span class="text-xs font-bold text-paper-900 dark:text-white">${a.name}</span>
+              <span class="text-[10px] text-paper-500 dark:text-slate-400">${a.role}</span>
+              <span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full" style="background:${a.accent}20;color:${a.accent}">${a.score}</span>
+            </div>
+            <div class="text-[11px] font-semibold text-paper-700 dark:text-slate-300 mb-0.5">${a.headline}</div>
+            <div class="text-[10px] text-paper-600 dark:text-slate-400">${a.body}</div>
+            <div class="mt-1 text-[10px] font-bold text-paper-900 dark:text-white">${a.keyMetric}</div>
+            <div class="mt-2 h-1.5 rounded-full bg-paper-200 dark:bg-obsidian-700 overflow-hidden">
+              <div class="cn-adv-bar h-full rounded-full" style="width:0%;background:${a.accent};transition:width ${Math.round(700 * W)}ms cubic-bezier(0.22,1,0.36,1) ${Math.round(i * 85 * W)}ms"></div>
+            </div>
+          `;
+          advDiv.appendChild(card);
         });
-      });
 
-      document.getElementById('cn-new-query')?.addEventListener('click', () => {
-        resultsDiv.classList.add('hidden');
-        form.reset();
-        updateFormForMode(currentMode);
-      });
+        const peerDiv = document.getElementById('cn-peer-review');
+        peerDiv.innerHTML = `
+          <div class="text-xs font-bold text-paper-900 dark:text-white mb-2">👥 Peer Review</div>
+          <div class="grid grid-cols-2 gap-2 text-[10px] text-paper-600 dark:text-slate-400">
+            <div>Promedio: <span class="font-bold text-paper-900 dark:text-white">${rev.avgScore}</span></div>
+            <div>Spread: <span class="font-bold text-paper-900 dark:text-white">${rev.spread}</span></div>
+            <div>Consenso: <span class="font-bold text-paper-900 dark:text-white">${rev.consensusLevel}</span></div>
+            <div>Acuerdo clave: <span class="font-bold text-paper-900 dark:text-white">${rev.keyAgreement}</span></div>
+          </div>
+          <div class="mt-2 text-[10px] text-paper-600 dark:text-slate-400"><strong>Choque principal:</strong> ${rev.mainClash}</div>
+          <div class="mt-1 text-[10px] text-paper-600 dark:text-slate-400"><strong>Argumento más fuerte:</strong> ${rev.strongestArgument}</div>
+        `;
+        peerDiv.style.opacity = '0';
+        peerDiv.style.transform = 'translateY(10px)';
 
-      resultsDiv.classList.remove('hidden');
+        const chmDiv = document.getElementById('cn-chairman');
+        chmDiv.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="cn-score-gauge relative w-14 h-14 rounded-full border-2 border-emerald-600/40 flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 36 36" class="w-12 h-12 -rotate-90">
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="3"/>
+                <circle class="cn-gauge-arc" cx="18" cy="18" r="15.9" fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="0 100" stroke-linecap="round"/>
+              </svg>
+              <span class="cn-gauge-num absolute text-xs font-extrabold text-paper-900 dark:text-white">0</span>
+            </div>
+            <div class="flex-1">
+              <div class="text-xs font-bold text-paper-900 dark:text-white mb-1">🎯 Veredicto del Presidente</div>
+              <div class="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${chm.verdictLabel}</div>
+              <div class="text-[10px] text-paper-600 dark:text-slate-400">${chm.verdictSummary}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[10px] text-paper-600 dark:text-slate-400 border-t border-paper-200 dark:border-slate-700 pt-2 mt-2">
+            <div>Libre real: <span class="font-bold text-paper-900 dark:text-white">${formatCLP(snap.libreReal)} → ${formatCLP(impact.newLibreReal)}</span></div>
+            <div>Presupuesto: <span class="font-bold text-paper-900 dark:text-white">${snap.budgetPct}% → ${Math.round(impact.newBudgetPct)}%</span></div>
+            <div>Ahorro: <span class="font-bold text-paper-900 dark:text-white">${formatCLP(snap.totalSavingsPool)} → ${formatCLP(snap.totalSavingsPool - impact.savingsHit)}</span></div>
+            <div>Cupo: <span class="font-bold text-paper-900 dark:text-white">${snap.creditCards.creditUsedPct}% → ${Math.round(impact.newCreditUsedPct)}%</span></div>
+          </div>
+        `;
+        chmDiv.style.opacity = '0';
+        chmDiv.style.transform = 'scale(0.92)';
+
+        const actDiv = document.getElementById('cn-actions');
+        const actions = [];
+        if (currentMode === 'purchase' && amount > 0) {
+          actions.push(`<button type="button" id="cn-create-goal" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition">🎯 Crear como Meta en vez de comprar ahora</button>`);
+        }
+        actions.push(`<button type="button" id="cn-copy-prompt" class="px-3 py-1.5 rounded-xl bg-paper-100 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 text-[10px] font-bold transition">📋 Copiar consulta para Consejo IA</button>`);
+        actions.push(`<button type="button" id="cn-new-query" class="px-3 py-1.5 rounded-xl bg-paper-100 dark:bg-obsidian-800 text-paper-700 dark:text-slate-300 text-[10px] font-bold transition">🔄 Nueva consulta</button>`);
+        actDiv.innerHTML = actions.join('');
+
+        attachActionHandlers(input, snap, impact, advs, rev, chm, actDiv);
+
+        // === ANIMATIONS ===
+        if (reducedMode) {
+          advDiv.querySelectorAll('.cn-adv-card').forEach(c => { c.style.opacity = '1'; c.style.transform = 'none'; });
+          advDiv.querySelectorAll('.cn-adv-bar').forEach(b => { b.style.width = b.closest('.cn-adv-card').querySelector('.cn-adv-bar') ? (advs[advDiv.querySelectorAll('.cn-adv-card').indexOf(b.closest('.cn-adv-card'))]?.score || 0) + '%' : '0%'; });
+          peerDiv.style.opacity = '1'; peerDiv.style.transform = 'none';
+          chmDiv.style.opacity = '1'; chmDiv.style.transform = 'none';
+          const arc = chmDiv.querySelector('.cn-gauge-arc');
+          if (arc) arc.setAttribute('stroke-dasharray', `${chm.score} 100`);
+          const num = chmDiv.querySelector('.cn-gauge-num');
+          if (num) num.textContent = chm.score;
+          return;
+        }
+
+        // Animate advisor cards staggered
+        advDiv.querySelectorAll('.cn-adv-card').forEach((card, i) => {
+          const delay = i * 85 * W;
+          card.animate([
+            { opacity: 0, transform: 'translateY(12px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ], { duration: 400 * W, delay, easing: 'cubic-bezier(0.22,1,0.36,1)', fill: 'both' });
+          const bar = card.querySelector('.cn-adv-bar');
+          const score = advs[i]?.score || 0;
+          setTimeout(() => { bar.style.width = score + '%'; }, delay + 150 * W);
+        });
+
+        // Animate peer review
+        setTimeout(() => {
+          peerDiv.animate([
+            { opacity: 0, transform: 'translateY(10px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ], { duration: 350 * W, easing: 'cubic-bezier(0.22,1,0.36,1)', fill: 'both' });
+        }, advs.length * 85 * W + 200 * W);
+
+        // Animate chairman with gauge
+        setTimeout(() => {
+          chmDiv.animate([
+            { opacity: 0, transform: 'scale(0.92)' },
+            { opacity: 1, transform: 'scale(1)' }
+          ], { duration: 400 * W, easing: 'cubic-bezier(0.22,1,0.36,1)', fill: 'both' });
+          const arc = chmDiv.querySelector('.cn-gauge-arc');
+          const num = chmDiv.querySelector('.cn-gauge-num');
+          if (arc && num) {
+            const targetScore = chm.score;
+            const start = performance.now();
+            const dur = 800 * W;
+            function tick(now) {
+              const p = Math.min(1, (now - start) / dur);
+              const e = 1 - Math.pow(1 - p, 3);
+              const v = Math.round(targetScore * e);
+              num.textContent = v;
+              arc.setAttribute('stroke-dasharray', `${v} 100`);
+              if (p < 1) requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+          }
+        }, (advs.length * 85 + 400) * W);
+      }
+
+      // === DELIBERATION SEQUENCE ===
+      if (warRoomMode === 'ai' && hasAIApiKey()) {
+        // Live AI mode: show deliberation pills while waiting for Gemini
+        warPills.forEach((p, i) => {
+          setTimeout(() => {
+            const el = document.getElementById(`cn-wp-${i}`);
+            if (el) {
+              el.classList.remove('bg-paper-100', 'dark:bg-obsidian-800', 'text-paper-500', 'dark:text-slate-400', 'border-paper-300/60', 'dark:border-slate-700');
+              el.classList.add('bg-emerald-600/15', 'text-emerald-700', 'dark:text-emerald-300', 'border-emerald-600/30');
+            }
+            if (warStatus) warStatus.textContent = `Asesor ${i + 1}/6 analizando…`;
+          }, i * 180 * W);
+        });
+
+        runLiveAICouncil(input, snap, { advisors, peerReview, chairman, impact })
+          .then(aiResult => {
+            if (aiResult && aiResult.advisors && aiResult.peerReview && aiResult.chairman) {
+              // AI returned valid result
+              chairman = aiResult.chairman;
+              renderCouncilResults(aiResult.advisors, aiResult.peerReview);
+            } else {
+              // Fallback to local
+              bridge.showToast('Sin respuesta de IA · Mostrando veredicto del Motor Local.');
+              renderCouncilResults(advisors, peerReview);
+            }
+          })
+          .catch(err => {
+            console.warn('[ARDEVA_COUNCIL] AI fallback:', err.message);
+            bridge.showToast('Sin respuesta de IA · Mostrando veredicto del Motor Local.');
+            renderCouncilResults(advisors, peerReview);
+          });
+      } else {
+        // Local mode: sequential pill light-up then render
+        warPills.forEach((p, i) => {
+          setTimeout(() => {
+            const el = document.getElementById(`cn-wp-${i}`);
+            if (el) {
+              el.classList.remove('bg-paper-100', 'dark:bg-obsidian-800', 'text-paper-500', 'dark:text-slate-400', 'border-paper-300/60', 'dark:border-slate-700');
+              el.classList.add('bg-emerald-600/15', 'text-emerald-700', 'dark:text-emerald-300', 'border-emerald-600/30');
+            }
+            if (warStatus) warStatus.textContent = `Asesor ${i + 1}/6 analizando…`;
+          }, i * 150 * W);
+        });
+
+        setTimeout(() => {
+          if (warStatus) warStatus.textContent = 'Sintetizando veredicto…';
+          setTimeout(() => renderCouncilResults(advisors, peerReview), 200 * W);
+        }, warPills.length * 150 * W);
+      }
     });
 
     // History toggle
